@@ -8,7 +8,7 @@
 </head>
 <body>
   <!-- =========================================================
-       AUTH GATE: SIGN IN (AUTHORIZED EMAIL) & SIGN UP (VERIFIED)
+       AUTH GATE: SUPER ADMIN (PASSWORD) & ASSIGNED EMAIL SIGN IN
        ========================================================= -->
   <div id="authGateScreen" class="auth-gate">
     <div class="auth-card">
@@ -23,7 +23,7 @@
         <div>
           <span class="software-tag">Sales View Cloud</span>
           <h2 id="authTitle">Sign In to Sales View</h2>
-          <p id="authSubtitle" class="subtitle">Sign in from any device with an email used or authorized before, or register a new organization.</p>
+          <p id="authSubtitle" class="subtitle">Sign in from any phone, tablet, or laptop with your registered email.</p>
         </div>
       </div>
 
@@ -32,22 +32,41 @@
         <button type="button" id="modeSignUpBtn" class="mode-tab">Super Admin Sign Up</button>
       </div>
 
-      <!-- SIGN IN FORM (Previously Used or Authorized Email) -->
+      <!-- SIGN IN FORM (Assigned Email-Only OR Super Admin Password) -->
       <form id="signInForm" class="stack-form">
         <div class="form-group">
           <label for="signInOrgEmail">Registered Organization Email *</label>
           <input type="email" id="signInOrgEmail" placeholder="e.g., info@salesview.ng" required />
         </div>
         <div class="form-group">
-          <label for="signInEmail">Authorized / Previously Used Email *</label>
-          <input type="email" id="signInEmail" placeholder="Enter email approved or used before" required />
-          <small class="muted">Recognizes any previously used or Super Admin-authorized email across devices with existing records intact.</small>
+          <label for="signInEmail">Assigned / Registered User Email *</label>
+          <input type="email" id="signInEmail" placeholder="Enter your assigned email" required />
+          <small class="muted">Assigned staff sign in with email only. Super Admins may also verify with password.</small>
+        </div>
+        <div class="form-group" id="signInPasswordGroup">
+          <label for="signInPassword">Super Admin Password (Optional for Assigned Staff)</label>
+          <input type="password" id="signInPassword" placeholder="Required if signing in as Super Admin" autocomplete="current-password" />
         </div>
         <div id="signInError" class="error-text hidden"></div>
-        <button type="submit" id="signInSubmitBtn" class="btn btn-primary btn-block">Sign In with Email</button>
+        <button type="submit" id="signInSubmitBtn" class="btn btn-primary btn-block">Sign In</button>
       </form>
 
-      <!-- SUPER ADMIN SIGN UP FORM (With Email Verification Routed to salesview31@gmail.com) -->
+      <!-- Periodic Email Verification Step (For Cross-Device / Periodic Security Check) -->
+      <form id="periodicVerifyForm" class="stack-form verification-box hidden">
+        <div id="periodicVerifyBanner" class="verify-notice"></div>
+        <div class="form-group">
+          <label for="periodicCodeInput">Enter 6-Digit Periodic Verification Code *</label>
+          <input type="text" id="periodicCodeInput" maxlength="6" placeholder="e.g., 591824" required />
+        </div>
+        <div id="periodicVerifyError" class="error-text hidden"></div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Verify &amp; Continue</button>
+          <button type="button" id="resendPeriodicCodeBtn" class="btn btn-secondary">Resend Code</button>
+          <button type="button" id="cancelPeriodicVerifyBtn" class="btn btn-secondary">Cancel</button>
+        </div>
+      </form>
+
+      <!-- SUPER ADMIN SIGN UP FORM (Email + Password + Verification) -->
       <div id="signUpContainer" class="hidden">
         <form id="superAdminRegForm" class="stack-form">
           <div class="form-group">
@@ -70,6 +89,18 @@
             <input type="email" id="regAdminEmail" placeholder="e.g., admin@salesview.ng" required />
             <small class="muted">Verification &amp; authorization code will be sent to <strong>salesview31@gmail.com</strong>.</small>
           </div>
+
+          <div class="form-group">
+            <label for="regAdminPassword">Super Admin Password (min. 8 chars) *</label>
+            <input type="password" id="regAdminPassword" minlength="8" placeholder="Create strong password" required autocomplete="new-password" />
+          </div>
+
+          <div class="form-group">
+            <label for="regAdminPasswordConfirm">Confirm Password *</label>
+            <input type="password" id="regAdminPasswordConfirm" minlength="8" placeholder="Re-enter password" required autocomplete="new-password" />
+          </div>
+
+          <div id="regError" class="error-text hidden"></div>
 
           <button type="submit" id="sendVerificationBtn" class="btn btn-primary btn-block">
             Send Authorization Code to salesview31@gmail.com
@@ -104,9 +135,7 @@
        ========================================================= -->
   <div id="appShell" class="app-shell hidden">
     <header class="mobile-topbar">
-      <button type="button" id="mobileMenuToggle" class="hamburger-btn" aria-label="Toggle navigation">
-        ☰
-      </button>
+      <button type="button" id="mobileMenuToggle" class="hamburger-btn" aria-label="Toggle navigation">☰</button>
       <div class="mobile-brand-title">
         <strong>Sales View</strong>
         <span id="mobileOrgLabel"></span>
@@ -130,12 +159,7 @@
         <div class="brand-meta">
           <span class="software-mini">Sales View • <span id="cloudSyncBadge">Cloud Synced</span></span>
           <h1 id="sidebarOrgName">Organization</h1>
-          <button
-            type="button"
-            id="copyOrgEmailBtn"
-            class="org-email-copy-btn"
-            title="Click to copy registered organization email"
-          >
+          <button type="button" id="copyOrgEmailBtn" class="org-email-copy-btn" title="Click to copy registered organization email">
             <span id="sidebarOrgEmail">email@org.com</span>
             <span id="copyEmailStatus" class="copy-tag">Copy</span>
           </button>
@@ -169,13 +193,8 @@
           </select>
         </div>
 
-        <button type="button" id="refreshCloudBtn" class="btn btn-secondary btn-sm-block">
-          Sync Latest Cloud Data
-        </button>
-
-        <button type="button" id="logoutSwitchUserBtn" class="btn btn-logout">
-          Sign Out / Switch Email
-        </button>
+        <button type="button" id="refreshCloudBtn" class="btn btn-secondary btn-sm-block">Sync Latest Cloud Data</button>
+        <button type="button" id="logoutSwitchUserBtn" class="btn btn-logout">Sign Out / Switch Email</button>
       </div>
     </aside>
 
@@ -198,12 +217,8 @@
               <option value="half-yearly">Half-Yearly</option>
               <option value="yearly">Yearly</option>
             </select>
-            <button type="button" id="downloadFinancialExcelBtn" class="btn btn-primary finance-restricted">
-              Download Excel
-            </button>
-            <button type="button" id="downloadFinancialPdfBtn" class="btn btn-secondary finance-restricted">
-              Download PDF
-            </button>
+            <button type="button" id="downloadFinancialExcelBtn" class="btn btn-primary finance-restricted">Download Excel</button>
+            <button type="button" id="downloadFinancialPdfBtn" class="btn btn-secondary finance-restricted">Download PDF</button>
           </div>
         </header>
 
@@ -310,7 +325,7 @@
         </div>
       </section>
 
-      <!-- 2. PURCHASE RECORDS (INCLUDES THRESHOLDS, REMAINING STOCK COLOUR CODING & VALUATION) -->
+      <!-- 2. PURCHASE RECORDS -->
       <section id="tab-purchase-records" class="tab-panel">
         <header class="page-header">
           <div>
@@ -370,8 +385,6 @@
               <label for="purchSellingPrice">Selling Price (₦) *</label>
               <input type="number" id="purchSellingPrice" min="0" step="0.01" placeholder="0.00" required />
             </div>
-
-            <!-- Threshold Boxes in Purchase Record (Accessible to anyone on this page) -->
             <div class="form-group">
               <label for="purchMinLevel">Minimum Level (Red) *</label>
               <input type="number" id="purchMinLevel" min="0" step="1" value="5" required />
@@ -384,7 +397,6 @@
               <label for="purchMaxLevel">Maximum Level (Green) *</label>
               <input type="number" id="purchMaxLevel" min="1" step="1" value="100" required />
             </div>
-
             <div class="form-group valuation-preview-box">
               <span class="preview-label">Purchase Valuation Preview</span>
               <div id="livePurchaseTotal" class="preview-amount">₦0.00</div>
@@ -411,12 +423,8 @@
               <input type="date" id="purchaseFilterDay" class="hidden" />
               <input type="week" id="purchaseFilterWeek" class="hidden" />
               <input type="month" id="purchaseFilterMonth" class="hidden" />
-              <button type="button" id="downloadPurchasesExcelBtn" class="btn btn-secondary">
-                Download Excel
-              </button>
-              <button type="button" id="downloadPurchasesPdfBtn" class="btn btn-secondary">
-                Download PDF
-              </button>
+              <button type="button" id="downloadPurchasesExcelBtn" class="btn btn-secondary">Download Excel</button>
+              <button type="button" id="downloadPurchasesPdfBtn" class="btn btn-secondary">Download PDF</button>
             </div>
           </div>
 
@@ -493,11 +501,7 @@
           </div>
 
           <div class="search-bar-row">
-            <input
-              type="text"
-              id="dailySalesSearchInput"
-              placeholder="Search item by name or unit/value to pick for sale or input record..."
-            />
+            <input type="text" id="dailySalesSearchInput" placeholder="Search item by name or unit/value to pick for sale or input record..." />
             <button type="button" id="clearSalesSearchBtn" class="btn btn-secondary">Clear</button>
           </div>
 
@@ -536,12 +540,8 @@
           <div class="card-header-flex">
             <h3>Saved Daily Sales History</h3>
             <div class="inline-controls">
-              <button type="button" id="downloadAllSalesHistoryExcelBtn" class="btn btn-secondary">
-                Export Excel
-              </button>
-              <button type="button" id="downloadAllSalesHistoryPdfBtn" class="btn btn-secondary">
-                Export PDF
-              </button>
+              <button type="button" id="downloadAllSalesHistoryExcelBtn" class="btn btn-secondary">Export Excel</button>
+              <button type="button" id="downloadAllSalesHistoryPdfBtn" class="btn btn-secondary">Export PDF</button>
             </div>
           </div>
           <div class="table-wrapper">
@@ -569,7 +569,7 @@
         <header class="page-header">
           <div>
             <h2>Payments, Receipts &amp; Invoices</h2>
-            <p class="subtitle">Process customer payments with A4 or Thermal Roll receipts, or generate branded company invoices from Services Rendered.</p>
+            <p class="subtitle">Process customer payments with A4 Retail Customer Copy or Thermal Roll receipts, or generate 1-page A4 invoices.</p>
           </div>
           <div class="kpi-row">
             <div class="kpi-card">
@@ -596,12 +596,10 @@
                 <label for="payDate">Date of Service *</label>
                 <input type="date" id="payDate" required />
               </div>
-
               <div class="form-group">
                 <label for="payCustomerName">Name of Customer *</label>
                 <input type="text" id="payCustomerName" placeholder="e.g., Amina Yusuf" required />
               </div>
-
               <div class="form-group">
                 <label for="payMode">Mode of Payment *</label>
                 <select id="payMode" required>
@@ -612,7 +610,6 @@
                   <option value="Cheque">Cheque</option>
                 </select>
               </div>
-
               <div class="form-group">
                 <label for="payStatus">Status of Payment *</label>
                 <select id="payStatus" required>
@@ -620,15 +617,14 @@
                   <option value="Part">Part</option>
                 </select>
               </div>
-
               <div class="form-group full-width payment-picker-box">
                 <label>Pick Items / Services to Pay For (Add as many items as needed) *</label>
                 <div class="payment-item-adder">
                   <select id="payServiceSelect">
                     <option value="">-- Select an item / service --</option>
                   </select>
-                  <input type="number" id="payItemQtyInput" min="1" step="1" value="1" placeholder="Qty" title="Quantity" />
-                  <input type="number" id="payItemUnitPriceInput" min="0" step="0.01" placeholder="Selling Price (₦)" title="Unit Selling Price" />
+                  <input type="number" id="payItemQtyInput" min="1" step="1" value="1" placeholder="Qty" />
+                  <input type="number" id="payItemUnitPriceInput" min="0" step="0.01" placeholder="Selling Price (₦)" />
                   <button type="button" id="addPaymentItemBtn" class="btn btn-secondary">+ Add Item</button>
                 </div>
                 <small id="payServiceHint" class="muted">Items from Purchase Records automatically appear in Services Rendered for selection.</small>
@@ -648,13 +644,11 @@
                   </table>
                 </div>
               </div>
-
               <div class="form-group">
                 <label for="payAmount">Amount of Service(s) (₦) *</label>
                 <input type="number" id="payAmount" min="0.01" step="0.01" placeholder="0.00" required />
                 <small class="muted">Auto-calculated from selected items (editable for part/custom amount).</small>
               </div>
-
               <div class="form-actions full-width">
                 <button type="submit" id="processPaymentBtn" class="btn btn-primary">Process</button>
                 <span id="paymentToast" class="toast-msg"></span>
@@ -704,30 +698,26 @@
                 <label for="invDate">Invoice Date *</label>
                 <input type="date" id="invDate" required />
               </div>
-
               <div class="form-group">
                 <label for="invDueDate">Due Date *</label>
                 <input type="date" id="invDueDate" required />
               </div>
-
               <div class="form-group">
                 <label for="invCustomerName">Customer / Client Name *</label>
                 <input type="text" id="invCustomerName" placeholder="e.g., Horizon Ventures Ltd" required />
               </div>
-
               <div class="form-group">
                 <label for="invCustomerContact">Customer Phone / Email / Address</label>
                 <input type="text" id="invCustomerContact" placeholder="e.g., 0803 000 0000 • Ilorin" />
               </div>
-
               <div class="form-group full-width payment-picker-box">
                 <label>Pick Items from Services Rendered (Linked to Purchase Records) *</label>
                 <div class="payment-item-adder">
                   <select id="invServiceSelect">
                     <option value="">-- Select an item from Services Rendered --</option>
                   </select>
-                  <input type="number" id="invItemQtyInput" min="1" step="1" value="1" placeholder="Qty" title="Quantity" />
-                  <input type="number" id="invItemUnitPriceInput" min="0" step="0.01" placeholder="Unit Price (₦)" title="Unit Selling Price" />
+                  <input type="number" id="invItemQtyInput" min="1" step="1" value="1" placeholder="Qty" />
+                  <input type="number" id="invItemUnitPriceInput" min="0" step="0.01" placeholder="Unit Price (₦)" />
                   <button type="button" id="addInvoiceItemBtn" class="btn btn-secondary">+ Add Item</button>
                 </div>
                 <small id="invServiceHint" class="muted">Items are pulled directly from Services Rendered.</small>
@@ -754,12 +744,10 @@
                   </table>
                 </div>
               </div>
-
               <div class="form-group full-width">
                 <label for="invNotes">Payment Terms / Bank Details / Notes</label>
                 <input type="text" id="invNotes" placeholder="e.g., Please make payment within 7 days. Thank you for your business." />
               </div>
-
               <div class="form-actions full-width">
                 <button type="submit" id="generateInvoiceBtn" class="btn btn-primary">Generate &amp; Preview Invoice</button>
                 <span id="invoiceToast" class="toast-msg"></span>
@@ -814,7 +802,6 @@
               <label for="expDate">1. Expense Date *</label>
               <input type="date" id="expDate" required />
             </div>
-
             <div class="form-group">
               <label for="expCategory">2. Category *</label>
               <select id="expCategory" required>
@@ -826,12 +813,10 @@
                 <option value="Other">Other</option>
               </select>
             </div>
-
             <div class="form-group">
               <label for="expAmount">3. Amount (₦) *</label>
               <input type="number" id="expAmount" min="0.01" step="0.01" placeholder="0.00" required />
             </div>
-
             <div class="form-group">
               <label for="expPaymentMethod">5. Payment Method *</label>
               <select id="expPaymentMethod" required>
@@ -841,17 +826,14 @@
                 <option value="Mobile Money">Mobile Money</option>
               </select>
             </div>
-
             <div class="form-group">
               <label for="expDescription">4. Description *</label>
               <input type="text" id="expDescription" placeholder="e.g., Monthly generator fuel & NEPA bill" required />
             </div>
-
             <div class="form-group">
               <label for="expReference">6. Reference or Notes</label>
               <input type="text" id="expReference" placeholder="e.g., INV-104 / Receipt note" />
             </div>
-
             <div class="form-actions full-width">
               <button type="submit" id="saveExpenseSubmitBtn" class="btn btn-primary">Save Expense</button>
               <span id="expenseToast" class="toast-msg"></span>
@@ -907,12 +889,10 @@
               <label for="credDate">1. Date *</label>
               <input type="date" id="credDate" required />
             </div>
-
             <div class="form-group">
               <label for="credCustomer">2. Customer Name *</label>
               <input type="text" id="credCustomer" placeholder="e.g., Blessing Adeyemi" required />
             </div>
-
             <div class="form-group">
               <label for="credChannel">3. Payment Channel *</label>
               <select id="credChannel" required>
@@ -923,7 +903,6 @@
                 <option value="Unpaid / Credit Promise">Unpaid / Credit Promise</option>
               </select>
             </div>
-
             <div class="form-group">
               <label for="credType">5. Option (Credit or Part Payment) *</label>
               <select id="credType" required>
@@ -931,22 +910,18 @@
                 <option value="Credit">Credit</option>
               </select>
             </div>
-
             <div class="form-group">
               <label for="credTotalOrder">Total Order / Bill Amount (₦) *</label>
               <input type="number" id="credTotalOrder" min="0" step="0.01" placeholder="0.00" required />
             </div>
-
             <div class="form-group">
               <label for="credAmountPaid">4. Amount Paid (₦) *</label>
               <input type="number" id="credAmountPaid" min="0" step="0.01" placeholder="0.00" required />
             </div>
-
             <div class="form-group full-width">
               <label for="credNotes">6. Notes</label>
               <input type="text" id="credNotes" placeholder="e.g., Balance to be paid next Friday" />
             </div>
-
             <div class="form-actions full-width">
               <button type="submit" class="btn btn-primary">Save Credit / Part Payment Entry</button>
               <span id="creditToast" class="toast-msg"></span>
@@ -981,13 +956,13 @@
         <header class="page-header">
           <div>
             <h2>Team &amp; Organization Settings</h2>
-            <p class="subtitle">Manage organization logo, adaptive logo theme colors, services linked to purchase stock, authorized staff emails, and roles.</p>
+            <p class="subtitle">Manage organization logo, periodic email verification policy, authorized staff emails, and roles.</p>
           </div>
         </header>
 
         <div class="two-col-grid" id="superAdminSettingsGrid">
           <div class="card">
-            <h3>Organization Profile &amp; Logo</h3>
+            <h3>Organization Profile, Security &amp; Logo</h3>
             <form id="orgSettingsForm" class="stack-form">
               <div class="form-group">
                 <label for="orgNameInput">Organization Name</label>
@@ -997,6 +972,18 @@
               <div class="form-group">
                 <label for="orgEmailInput">Registered Organization Email</label>
                 <input type="email" id="orgEmailInput" required />
+              </div>
+
+              <div class="form-group">
+                <label for="periodicVerifyDaysInput">Periodic Email Verification Interval (Days)</label>
+                <select id="periodicVerifyDaysInput">
+                  <option value="1">Every 1 Day</option>
+                  <option value="7" selected>Every 7 Days</option>
+                  <option value="14">Every 14 Days</option>
+                  <option value="30">Every 30 Days</option>
+                  <option value="0">Every Sign-In</option>
+                </select>
+                <small class="muted">Requires a 6-digit email verification code when the interval expires or on a new device.</small>
               </div>
 
               <div class="form-group">
@@ -1027,8 +1014,9 @@
               </div>
 
               <div class="form-group">
-                <label for="memberEmail">Authorized Sign-In Email *</label>
+                <label for="memberEmail">Assigned Sign-In Email (Email-Only Login) *</label>
                 <input type="email" id="memberEmail" placeholder="tunde@organization.com" required />
+                <small class="muted">Once assigned, this email works on any phone, tablet, or laptop with periodic verification.</small>
               </div>
 
               <div class="form-group">
@@ -1083,6 +1071,7 @@
                   <th>Name</th>
                   <th>Authorized Email</th>
                   <th>Assigned Roles</th>
+                  <th>Last Verified</th>
                   <th>Status</th>
                   <th class="super-admin-col">Action</th>
                 </tr>
@@ -1111,15 +1100,15 @@
   </div>
 
   <!-- =========================================================
-       RECEIPT PRINT MODAL (A4 PORTRAIT OR THERMAL ROLL PAPER)
+       RECEIPT PRINT MODAL (A4 RETAIL CUSTOMER COPY ONLY OR THERMAL)
        ========================================================= -->
   <div id="receiptPrintModal" class="receipt-modal-backdrop hidden">
     <div class="receipt-modal-toolbar no-print">
-      <strong id="receiptPreviewHeaderLabel">Receipt Preview (A4 Portrait — 2 Copies on 1 page)</strong>
+      <strong id="receiptPreviewHeaderLabel">Receipt Preview (A4 Retail Customer Copy — 1 Page)</strong>
       <div class="form-actions">
         <label for="receiptPaperFormatSelect" class="inline-label">Paper Format:</label>
         <select id="receiptPaperFormatSelect" class="period-select">
-          <option value="a4" selected>A4 Portrait (2 Copies on 1 page)</option>
+          <option value="a4" selected>A4 Retail Customer Copy (1 Page)</option>
           <option value="thermal">Thermal Roll Paper (80mm Centered)</option>
         </select>
         <button type="button" id="printReceiptNowBtn" class="btn btn-primary">Print / Save PDF</button>
@@ -1131,7 +1120,7 @@
   </div>
 
   <!-- =========================================================
-       INVOICE PRINT PREVIEW MODAL (BRANDED A4 PORTRAIT)
+       INVOICE PRINT PREVIEW MODAL (1-PAGE A4 PORTRAIT)
        ========================================================= -->
   <div id="invoicePrintModal" class="receipt-modal-backdrop hidden">
     <div class="receipt-modal-toolbar no-print">
@@ -1146,7 +1135,7 @@
   </div>
 
   <!-- =========================================================
-       REPORT PDF PRINT MODAL (1-PAGE FIT)
+       REPORT PDF PRINT MODAL
        ========================================================= -->
   <div id="reportPrintModal" class="receipt-modal-backdrop hidden">
     <div class="receipt-modal-toolbar no-print">
