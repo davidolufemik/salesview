@@ -3,7 +3,7 @@
 // ==========================================
 const SUPABASE_URL = "https://aquhcxjurhioxrhzyvoj.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_4fIqHXg7AaoliWHl0DiGuA_oxP4BwR3";
-const SUPABASE_TABLE = "sales_view_workspaces";
+const SUPABASE_TABLE = "salesview_workspaces";
 const REGISTRATION_AUTH_EMAIL = "salesview31@gmail.com";
 
 const LOCAL_CACHE_KEY = "sales_view_cloud_cache_v4";
@@ -34,7 +34,7 @@ function getDeviceId() {
 }
 
 function createEmptyWorkspace(orgEmail = "", orgName = "") {
-  const clean = orgEmail.trim().toLowerCase();
+  const clean = String(orgEmail || "").trim().toLowerCase();
   return {
     id: clean ? `ws_${clean}` : "",
     isRegistered: false,
@@ -183,9 +183,13 @@ function normalizeWorkspaceData(rawPayload, cleanEmail) {
 }
 
 async function fetchWorkspaceFromCloud(orgEmail) {
-  const cleanEmail = orgEmail.trim().toLowerCase();
-  const wsId = `ws_${cleanEmail}`;
-  const url = `${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}?id=eq.${encodeURIComponent(wsId)}&select=id,org_email,payload,updated_at`;
+  const cleanEmail = String(orgEmail || "").trim().toLowerCase();
+  if (!cleanEmail) return null;
+
+  const url =
+    `${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}` +
+    `?org_email=eq.${encodeURIComponent(cleanEmail)}` +
+    `&select=org_email,workspace,updated_at`;
 
   const res = await fetch(url, {
     cache: "no-store",
@@ -204,7 +208,7 @@ async function fetchWorkspaceFromCloud(orgEmail) {
     return null;
   }
 
-  const normalized = normalizeWorkspaceData(rows[0].payload || {}, cleanEmail);
+  const normalized = normalizeWorkspaceData(rows[0].workspace || {}, cleanEmail);
   if (rows[0].updated_at) {
     normalized.updatedAt = rows[0].updated_at;
   }
@@ -223,7 +227,7 @@ async function pushWorkspaceToCloud() {
   setCloudStatus("Saving...");
 
   try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}?on_conflict=id`, {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}?on_conflict=org_email`, {
       method: "POST",
       headers: {
         apikey: SUPABASE_ANON_KEY,
@@ -233,9 +237,8 @@ async function pushWorkspaceToCloud() {
       },
       body: JSON.stringify([
         {
-          id: wsId,
           org_email: cleanEmail,
-          payload: workspace,
+          workspace,
           updated_at: workspace.updatedAt
         }
       ])
@@ -493,7 +496,7 @@ modeSignInBtn.addEventListener("click", () => setAuthMode("signin"));
 modeSignUpBtn.addEventListener("click", () => setAuthMode("signup"));
 
 function findCachedWorkspaceForOrg(orgEmail) {
-  const cleanOrg = orgEmail.trim().toLowerCase();
+  const cleanOrg = String(orgEmail || "").trim().toLowerCase();
   const specific = localStorage.getItem(`${LOCAL_CACHE_KEY}_${cleanOrg}`);
   if (specific) {
     try {
