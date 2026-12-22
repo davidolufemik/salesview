@@ -5,10 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Sales View — Cloud Purchases, Sales, Payments, Expenses &amp; Credit</title>
   <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
 </head>
 <body>
   <!-- =========================================================
-       AUTH GATE: SUPER ADMIN (PASSWORD) & ASSIGNED EMAIL SIGN IN
+       AUTH GATE: SIGN IN, SIGN UP, ACTIVATE STAFF & FORGOT PW
        ========================================================= -->
   <div id="authGateScreen" class="auth-gate">
     <div class="auth-card">
@@ -21,117 +22,146 @@
           <path d="M55 56 L78 88 L85 83 L62 50 Z" fill="#0f766e" opacity="0.85" />
         </svg>
         <div>
-          <span class="software-tag">Sales View Cloud</span>
+          <span class="software-tag">Sales View Cloud • D1</span>
           <h2 id="authTitle">Sign In to Sales View</h2>
-          <p id="authSubtitle" class="subtitle">Sign in from any phone, tablet, or laptop with your registered email.</p>
+          <p id="authSubtitle" class="subtitle">Sign in from any device with your email/username and password.</p>
         </div>
       </div>
 
       <div class="auth-mode-tabs">
         <button type="button" id="modeSignInBtn" class="mode-tab active">Sign In</button>
         <button type="button" id="modeSignUpBtn" class="mode-tab">Super Admin Sign Up</button>
+        <button type="button" id="modeActivateBtn" class="mode-tab">Staff Activate</button>
       </div>
 
-      <!-- SIGN IN FORM (Assigned Email-Only OR Super Admin Password) -->
+      <!-- SIGN IN FORM -->
       <form id="signInForm" class="stack-form">
         <div class="form-group">
-          <label for="signInOrgEmail">Registered Organization Email *</label>
-          <input type="email" id="signInOrgEmail" placeholder="e.g., info@salesview.ng" required />
+          <label for="signInIdentifier">Email or Username *</label>
+          <input type="text" id="signInIdentifier" placeholder="e.g., admin@salesview.ng or david" required />
         </div>
         <div class="form-group">
-          <label for="signInEmail">Assigned / Registered User Email *</label>
-          <input type="email" id="signInEmail" placeholder="Enter your assigned email" required />
-          <small class="muted">Assigned staff sign in with email only. Super Admins may also verify with password.</small>
+          <label for="signInPassword">Password *</label>
+          <div class="password-field-wrap">
+            <input type="password" id="signInPassword" placeholder="Enter your password" required autocomplete="current-password" />
+            <button type="button" class="toggle-pw-btn" data-target="signInPassword" aria-label="Show or hide password">Show</button>
+          </div>
         </div>
-        <div class="form-group" id="signInPasswordGroup">
-          <label for="signInPassword">Super Admin Password (Optional for Assigned Staff)</label>
-          <input type="password" id="signInPassword" placeholder="Required if signing in as Super Admin" autocomplete="current-password" />
+        <div class="auth-links-row">
+          <button type="button" id="openForgotPwBtn" class="link-btn">Forgot Password?</button>
         </div>
         <div id="signInError" class="error-text hidden"></div>
         <button type="submit" id="signInSubmitBtn" class="btn btn-primary btn-block">Sign In</button>
       </form>
 
-      <!-- Periodic Email Verification Step (For Cross-Device / Periodic Security Check) -->
-      <form id="periodicVerifyForm" class="stack-form verification-box hidden">
-        <div id="periodicVerifyBanner" class="verify-notice"></div>
-        <div class="form-group">
-          <label for="periodicCodeInput">Enter 6-Digit Periodic Verification Code *</label>
-          <input type="text" id="periodicCodeInput" maxlength="6" placeholder="e.g., 591824" required />
-        </div>
-        <div id="periodicVerifyError" class="error-text hidden"></div>
-        <div class="form-actions">
-          <button type="submit" class="btn btn-primary">Verify &amp; Continue</button>
-          <button type="button" id="resendPeriodicCodeBtn" class="btn btn-secondary">Resend Code</button>
-          <button type="button" id="cancelPeriodicVerifyBtn" class="btn btn-secondary">Cancel</button>
-        </div>
-      </form>
+      <!-- FORGOT PASSWORD FLOW -->
+      <div id="forgotPwContainer" class="hidden verification-box">
+        <form id="forgotPwRequestForm" class="stack-form">
+          <div class="verify-notice">Enter your registered email to receive a 6-digit reset code via EmailJS.</div>
+          <div class="form-group">
+            <label for="forgotEmail">Account Email *</label>
+            <input type="email" id="forgotEmail" placeholder="Enter your email" required />
+          </div>
+          <div id="forgotError" class="error-text hidden"></div>
+          <div class="form-actions">
+            <button type="submit" id="sendResetCodeBtn" class="btn btn-primary">Send Reset Code</button>
+            <button type="button" id="cancelForgotPwBtn" class="btn btn-secondary">Back to Sign In</button>
+          </div>
+        </form>
 
-      <!-- SUPER ADMIN SIGN UP FORM (Email + Password + Verification) -->
+        <form id="forgotPwResetForm" class="stack-form hidden" style="margin-top: 0.9rem;">
+          <div class="form-group">
+            <label for="resetCodeInput">6-Digit Reset Code *</label>
+            <input type="text" id="resetCodeInput" maxlength="6" placeholder="e.g., 482910" required />
+          </div>
+          <div class="form-group">
+            <label for="newResetPassword">New Password (min. 6 chars) *</label>
+            <div class="password-field-wrap">
+              <input type="password" id="newResetPassword" minlength="6" placeholder="Enter new password" required />
+              <button type="button" class="toggle-pw-btn" data-target="newResetPassword">Show</button>
+            </div>
+          </div>
+          <div id="resetError" class="error-text hidden"></div>
+          <button type="submit" class="btn btn-primary btn-block">Reset Password &amp; Sign In</button>
+        </form>
+      </div>
+
+      <!-- SUPER ADMIN SIGN UP FORM (Username + Email + Password + View Before Sending) -->
       <div id="signUpContainer" class="hidden">
         <form id="superAdminRegForm" class="stack-form">
           <div class="form-group">
             <label for="regOrgName">Organization / Business Name *</label>
             <input type="text" id="regOrgName" placeholder="e.g., Sales View Retail Hub" required />
           </div>
-
           <div class="form-group">
             <label for="regOrgEmail">Registered Organization Email *</label>
-            <input type="email" id="regOrgEmail" placeholder="e.g., info@salesview.ng" required />
+            <input type="email" id="regOrgEmail" placeholder="e.g., salesview31@gmail.com" required />
           </div>
-
           <div class="form-group">
-            <label for="regAdminName">Super Admin Full Name *</label>
-            <input type="text" id="regAdminName" placeholder="e.g., David Olufemi" required />
+            <label for="regUsername">Super Admin Username *</label>
+            <input type="text" id="regUsername" placeholder="e.g., david_admin" required />
           </div>
-
           <div class="form-group">
             <label for="regAdminEmail">Super Admin Email *</label>
             <input type="email" id="regAdminEmail" placeholder="e.g., admin@salesview.ng" required />
-            <small class="muted">Verification &amp; authorization code will be sent to <strong>salesview31@gmail.com</strong>.</small>
           </div>
-
           <div class="form-group">
-            <label for="regAdminPassword">Super Admin Password (min. 8 chars) *</label>
-            <input type="password" id="regAdminPassword" minlength="8" placeholder="Create strong password" required autocomplete="new-password" />
+            <label for="regAdminPassword">Password (min. 6 chars) *</label>
+            <div class="password-field-wrap">
+              <input type="password" id="regAdminPassword" minlength="6" placeholder="Create password" required autocomplete="new-password" />
+              <button type="button" class="toggle-pw-btn" data-target="regAdminPassword">Show</button>
+            </div>
           </div>
-
           <div class="form-group">
             <label for="regAdminPasswordConfirm">Confirm Password *</label>
-            <input type="password" id="regAdminPasswordConfirm" minlength="8" placeholder="Re-enter password" required autocomplete="new-password" />
+            <div class="password-field-wrap">
+              <input type="password" id="regAdminPasswordConfirm" minlength="6" placeholder="Re-enter password" required autocomplete="new-password" />
+              <button type="button" class="toggle-pw-btn" data-target="regAdminPasswordConfirm">Show</button>
+            </div>
+          </div>
+
+          <div class="password-preview-bar">
+            <span>Password check before sending:</span>
+            <strong id="regPasswordPreviewText" class="muted">(hidden — click Show or type)</strong>
           </div>
 
           <div id="regError" class="error-text hidden"></div>
-
-          <button type="submit" id="sendVerificationBtn" class="btn btn-primary btn-block">
-            Send Authorization Code to salesview31@gmail.com
+          <button type="submit" id="sendSignUpBtn" class="btn btn-primary btn-block">
+            Create Super Admin Account &amp; Send Verification
           </button>
         </form>
+      </div>
 
-        <!-- Step 2: Verify Email Code -->
-        <form id="verifyCodeForm" class="stack-form verification-box hidden">
-          <div id="verificationDispatchBanner" class="verify-notice"></div>
+      <!-- ASSIGNED STAFF ACTIVATION (Set Password on Own Device) -->
+      <div id="activateContainer" class="hidden">
+        <form id="staffActivateForm" class="stack-form">
+          <div class="verify-notice">
+            Assigned by Super Admin? Enter your assigned email, choose your username, and set your password.
+          </div>
           <div class="form-group">
-            <label for="verificationCodeInput">Enter 6-Digit Verification Code *</label>
-            <input
-              type="text"
-              id="verificationCodeInput"
-              maxlength="6"
-              placeholder="e.g., 482910"
-              required
-            />
+            <label for="actEmail">Assigned Staff Email *</label>
+            <input type="email" id="actEmail" placeholder="e.g., staff@company.com" required />
           </div>
-          <div id="verifyError" class="error-text hidden"></div>
-          <div class="form-actions">
-            <button type="submit" class="btn btn-primary">Verify &amp; Register Organization</button>
-            <button type="button" id="resendCodeBtn" class="btn btn-secondary">Resend Code</button>
+          <div class="form-group">
+            <label for="actUsername">Your Username *</label>
+            <input type="text" id="actUsername" placeholder="e.g., tunde_sales" required />
           </div>
+          <div class="form-group">
+            <label for="actPassword">Set Your Password (min. 6 chars) *</label>
+            <div class="password-field-wrap">
+              <input type="password" id="actPassword" minlength="6" placeholder="Create your password" required />
+              <button type="button" class="toggle-pw-btn" data-target="actPassword">Show</button>
+            </div>
+          </div>
+          <div id="actError" class="error-text hidden"></div>
+          <button type="submit" id="activateSubmitBtn" class="btn btn-primary btn-block">Activate &amp; Sign In</button>
         </form>
       </div>
     </div>
   </div>
 
   <!-- =========================================================
-       MAIN APPLICATION SHELL (RESPONSIVE FOR PHONE, TAB & LAPTOP)
+       MAIN APPLICATION SHELL
        ========================================================= -->
   <div id="appShell" class="app-shell hidden">
     <header class="mobile-topbar">
@@ -153,11 +183,9 @@
           <path d="M56 34 C41 34 33 41 33 50 C33 60 44 63 54 66 C62 68 65 71 65 76 C65 81 59 85 50 85 C42 85 36 82 32 78 L27 86 C32 91 40 94 50 94 C66 94 75 86 75 75 C75 64 64 60 54 57 C46 55 43 52 43 49 C43 45 48 42 56 42 C61 42 65 44 69 46 L73 38 C68 35 62 34 56 34 Z" fill="#1d5bbf" />
           <path d="M62 35 L77 92 L87 92 L101 35 L91 35 L82 77 L72 35 Z" fill="#0d9488" />
         </svg>
-
         <img id="sidebarCustomLogo" class="brand-logo hidden" alt="Organization Logo" />
-
         <div class="brand-meta">
-          <span class="software-mini">Sales View • <span id="cloudSyncBadge">Cloud Synced</span></span>
+          <span class="software-mini">Sales View • <span id="cloudSyncBadge">D1 Synced</span></span>
           <h1 id="sidebarOrgName">Organization</h1>
           <button type="button" id="copyOrgEmailBtn" class="org-email-copy-btn" title="Click to copy registered organization email">
             <span id="sidebarOrgEmail">email@org.com</span>
@@ -193,8 +221,8 @@
           </select>
         </div>
 
-        <button type="button" id="refreshCloudBtn" class="btn btn-secondary btn-sm-block">Sync Latest Cloud Data</button>
-        <button type="button" id="logoutSwitchUserBtn" class="btn btn-logout">Sign Out / Switch Email</button>
+        <button type="button" id="refreshCloudBtn" class="btn btn-secondary btn-sm-block">Sync Latest D1 Data</button>
+        <button type="button" id="logoutSwitchUserBtn" class="btn btn-logout">Sign Out / Switch Account</button>
       </div>
     </aside>
 
@@ -569,7 +597,7 @@
         <header class="page-header">
           <div>
             <h2>Payments, Receipts &amp; Invoices</h2>
-            <p class="subtitle">Process customer payments with A4 Retail Customer Copy or Thermal Roll receipts, or generate 1-page A4 invoices.</p>
+            <p class="subtitle">Process customer payments (with EmailJS approval request to salesview31@gmail.com) and print receipts or invoices.</p>
           </div>
           <div class="kpi-row">
             <div class="kpi-card">
@@ -618,7 +646,7 @@
                 </select>
               </div>
               <div class="form-group full-width payment-picker-box">
-                <label>Pick Items / Services to Pay For (Add as many items as needed) *</label>
+                <label>Pick Items / Services to Pay For *</label>
                 <div class="payment-item-adder">
                   <select id="payServiceSelect">
                     <option value="">-- Select an item / service --</option>
@@ -627,8 +655,6 @@
                   <input type="number" id="payItemUnitPriceInput" min="0" step="0.01" placeholder="Selling Price (₦)" />
                   <button type="button" id="addPaymentItemBtn" class="btn btn-secondary">+ Add Item</button>
                 </div>
-                <small id="payServiceHint" class="muted">Items from Purchase Records automatically appear in Services Rendered for selection.</small>
-
                 <div class="table-wrapper" style="margin-top: 0.75rem;">
                   <table>
                     <thead>
@@ -647,10 +673,9 @@
               <div class="form-group">
                 <label for="payAmount">Amount of Service(s) (₦) *</label>
                 <input type="number" id="payAmount" min="0.01" step="0.01" placeholder="0.00" required />
-                <small class="muted">Auto-calculated from selected items (editable for part/custom amount).</small>
               </div>
               <div class="form-actions full-width">
-                <button type="submit" id="processPaymentBtn" class="btn btn-primary">Process</button>
+                <button type="submit" id="processPaymentBtn" class="btn btn-primary">Process &amp; Send Approval Email</button>
                 <span id="paymentToast" class="toast-msg"></span>
               </div>
             </form>
@@ -688,6 +713,24 @@
               </table>
             </div>
           </div>
+
+          <div class="card">
+            <h3>Order Approval Requests (EmailJS → salesview31@gmail.com)</h3>
+            <div class="table-wrapper">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Order ID</th>
+                    <th>Requested By</th>
+                    <th>Summary</th>
+                    <th class="num finance-restricted">Amount (₦)</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="approvalsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
         </div>
 
         <div id="invoiceSubPanel" class="hidden">
@@ -711,7 +754,7 @@
                 <input type="text" id="invCustomerContact" placeholder="e.g., 0803 000 0000 • Ilorin" />
               </div>
               <div class="form-group full-width payment-picker-box">
-                <label>Pick Items from Services Rendered (Linked to Purchase Records) *</label>
+                <label>Pick Items from Services Rendered *</label>
                 <div class="payment-item-adder">
                   <select id="invServiceSelect">
                     <option value="">-- Select an item from Services Rendered --</option>
@@ -720,8 +763,6 @@
                   <input type="number" id="invItemUnitPriceInput" min="0" step="0.01" placeholder="Unit Price (₦)" />
                   <button type="button" id="addInvoiceItemBtn" class="btn btn-secondary">+ Add Item</button>
                 </div>
-                <small id="invServiceHint" class="muted">Items are pulled directly from Services Rendered.</small>
-
                 <div class="table-wrapper" style="margin-top: 0.75rem;">
                   <table>
                     <thead>
@@ -746,7 +787,7 @@
               </div>
               <div class="form-group full-width">
                 <label for="invNotes">Payment Terms / Bank Details / Notes</label>
-                <input type="text" id="invNotes" placeholder="e.g., Please make payment within 7 days. Thank you for your business." />
+                <input type="text" id="invNotes" placeholder="e.g., Please make payment within 7 days." />
               </div>
               <div class="form-actions full-width">
                 <button type="submit" id="generateInvoiceBtn" class="btn btn-primary">Generate &amp; Preview Invoice</button>
@@ -783,7 +824,7 @@
         <header class="page-header">
           <div>
             <h2>Expenses</h2>
-            <p class="subtitle">Record and edit utilities, purchases, and operating expenses. Deducted from revenue before profit on Dashboard.</p>
+            <p class="subtitle">Record and edit utilities, purchases, and operating expenses.</p>
           </div>
           <div class="kpi-card finance-restricted">
             <span class="kpi-label">Total Recorded Expenses</span>
@@ -805,7 +846,7 @@
             <div class="form-group">
               <label for="expCategory">2. Category *</label>
               <select id="expCategory" required>
-                <option value="Utilities">Utilities (Electricity, Water, Internet)</option>
+                <option value="Utilities">Utilities</option>
                 <option value="Purchases">Purchases &amp; Supplies</option>
                 <option value="Rent & Maintenance">Rent &amp; Maintenance</option>
                 <option value="Salaries & Wages">Salaries &amp; Wages</option>
@@ -828,11 +869,11 @@
             </div>
             <div class="form-group">
               <label for="expDescription">4. Description *</label>
-              <input type="text" id="expDescription" placeholder="e.g., Monthly generator fuel & NEPA bill" required />
+              <input type="text" id="expDescription" placeholder="e.g., Monthly generator fuel" required />
             </div>
             <div class="form-group">
               <label for="expReference">6. Reference or Notes</label>
-              <input type="text" id="expReference" placeholder="e.g., INV-104 / Receipt note" />
+              <input type="text" id="expReference" placeholder="e.g., INV-104" />
             </div>
             <div class="form-actions full-width">
               <button type="submit" id="saveExpenseSubmitBtn" class="btn btn-primary">Save Expense</button>
@@ -904,7 +945,7 @@
               </select>
             </div>
             <div class="form-group">
-              <label for="credType">5. Option (Credit or Part Payment) *</label>
+              <label for="credType">5. Option *</label>
               <select id="credType" required>
                 <option value="Part Payment">Part Payment</option>
                 <option value="Credit">Credit</option>
@@ -920,7 +961,7 @@
             </div>
             <div class="form-group full-width">
               <label for="credNotes">6. Notes</label>
-              <input type="text" id="credNotes" placeholder="e.g., Balance to be paid next Friday" />
+              <input type="text" id="credNotes" placeholder="e.g., Balance due next Friday" />
             </div>
             <div class="form-actions full-width">
               <button type="submit" class="btn btn-primary">Save Credit / Part Payment Entry</button>
@@ -951,52 +992,35 @@
         </div>
       </section>
 
-      <!-- 7. TEAM & ORGANIZATION SETTINGS (SUPER ADMIN ONLY) -->
+      <!-- 7. TEAM, DEVICES & SETTINGS -->
       <section id="tab-team-settings" class="tab-panel">
         <header class="page-header">
           <div>
-            <h2>Team &amp; Organization Settings</h2>
-            <p class="subtitle">Manage organization logo, periodic email verification policy, authorized staff emails, and roles.</p>
+            <h2>Team, Devices &amp; Organization Settings</h2>
+            <p class="subtitle">Assign staff emails, view registered devices across your team, and manage organization profile.</p>
           </div>
         </header>
 
         <div class="two-col-grid" id="superAdminSettingsGrid">
           <div class="card">
-            <h3>Organization Profile, Security &amp; Logo</h3>
+            <h3>Organization Profile &amp; Logo</h3>
             <form id="orgSettingsForm" class="stack-form">
               <div class="form-group">
                 <label for="orgNameInput">Organization Name</label>
                 <input type="text" id="orgNameInput" required />
               </div>
-
               <div class="form-group">
                 <label for="orgEmailInput">Registered Organization Email</label>
                 <input type="email" id="orgEmailInput" required />
               </div>
-
-              <div class="form-group">
-                <label for="periodicVerifyDaysInput">Periodic Email Verification Interval (Days)</label>
-                <select id="periodicVerifyDaysInput">
-                  <option value="1">Every 1 Day</option>
-                  <option value="7" selected>Every 7 Days</option>
-                  <option value="14">Every 14 Days</option>
-                  <option value="30">Every 30 Days</option>
-                  <option value="0">Every Sign-In</option>
-                </select>
-                <small class="muted">Requires a 6-digit email verification code when the interval expires or on a new device.</small>
-              </div>
-
               <div class="form-group">
                 <label for="orgLogoInput">Organization Logo (PNG, JPG, SVG)</label>
                 <input type="file" id="orgLogoInput" accept="image/*" />
-                <small class="muted">Interface colors automatically adapt to your logo's colors.</small>
               </div>
-
               <div class="logo-preview-container">
                 <img id="settingsLogoPreview" class="settings-logo-img hidden" alt="Logo Preview" />
                 <span id="settingsLogoPlaceholder" class="muted">Using Sales View SV emblem</span>
               </div>
-
               <div class="form-actions">
                 <button type="submit" class="btn btn-primary">Save Settings</button>
                 <button type="button" id="clearCustomLogoBtn" class="btn btn-secondary">Use Default SV Logo</button>
@@ -1006,38 +1030,26 @@
           </div>
 
           <div class="card">
-            <h3>Authorize Staff Email &amp; Assign Roles</h3>
+            <h3>Assign Staff Email &amp; Roles</h3>
             <form id="teamMemberForm" class="stack-form">
               <div class="form-group">
-                <label for="memberName">Full Name *</label>
+                <label for="memberName">Staff Full Name / Username *</label>
                 <input type="text" id="memberName" placeholder="e.g., Tunde Bakare" required />
               </div>
-
               <div class="form-group">
-                <label for="memberEmail">Assigned Sign-In Email (Email-Only Login) *</label>
+                <label for="memberEmail">Assigned Staff Email *</label>
                 <input type="email" id="memberEmail" placeholder="tunde@organization.com" required />
-                <small class="muted">Once assigned, this email works on any phone, tablet, or laptop with periodic verification.</small>
+                <small class="muted">Staff uses <strong>Staff Activate</strong> on their device to set their password.</small>
               </div>
-
               <div class="form-group">
-                <label>Assign Responsibilities (Check 1 or more for Dual Role) *</label>
+                <label>Assign Responsibilities *</label>
                 <div class="checkbox-role-group">
-                  <label class="checkbox-pill">
-                    <input type="checkbox" name="memberRoles" value="Super Admin" />
-                    <span>Super Admin</span>
-                  </label>
-                  <label class="checkbox-pill">
-                    <input type="checkbox" name="memberRoles" value="Accountant" />
-                    <span>Accountant</span>
-                  </label>
-                  <label class="checkbox-pill">
-                    <input type="checkbox" name="memberRoles" value="Salesman" checked />
-                    <span>Salesman</span>
-                  </label>
+                  <label class="checkbox-pill"><input type="checkbox" name="memberRoles" value="Super Admin" /><span>Super Admin</span></label>
+                  <label class="checkbox-pill"><input type="checkbox" name="memberRoles" value="Accountant" /><span>Accountant</span></label>
+                  <label class="checkbox-pill"><input type="checkbox" name="memberRoles" value="Salesman" checked /><span>Salesman</span></label>
                 </div>
               </div>
-
-              <button type="submit" class="btn btn-primary">Grant Email Access &amp; Save Roles</button>
+              <button type="submit" class="btn btn-primary">Assign Email Access</button>
               <span id="teamToast" class="toast-msg"></span>
             </form>
           </div>
@@ -1045,9 +1057,6 @@
 
         <div class="card" id="servicesSetupCard">
           <h3>Services Rendered (Linked to Purchase Records Stock)</h3>
-          <p class="subtitle" style="margin-bottom: 0.9rem;">Items documented in Purchase Records automatically appear here with their Item Name and Selling Price for payment &amp; invoice selection.</p>
-          <span id="serviceToast" class="toast-msg" style="display:block;margin-bottom:0.6rem;"></span>
-
           <div class="table-wrapper">
             <table>
               <thead>
@@ -1071,7 +1080,6 @@
                   <th>Name</th>
                   <th>Authorized Email</th>
                   <th>Assigned Roles</th>
-                  <th>Last Verified</th>
                   <th>Status</th>
                   <th class="super-admin-col">Action</th>
                 </tr>
@@ -1080,33 +1088,43 @@
             </table>
           </div>
         </div>
+
+        <div class="card">
+          <h3>Registered Devices (Cloudflare D1 Device Registry)</h3>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>Device Name</th>
+                  <th>Platform</th>
+                  <th>Last Seen</th>
+                </tr>
+              </thead>
+              <tbody id="devicesTableBody"></tbody>
+            </table>
+          </div>
+        </div>
       </section>
     </main>
   </div>
 
-  <!-- =========================================================
-       PAYMENT CONFIRMATION MODAL
-       ========================================================= -->
-  <div id="paymentConfirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="paymentConfirmTitle">
+  <!-- MODALS -->
+  <div id="paymentConfirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
-      <h3 id="paymentConfirmTitle">Confirm Payment Details</h3>
-      <p class="subtitle" style="margin-bottom: 0.85rem;">Have the payment details been correctly filled before final processing of payment?</p>
+      <h3>Confirm Payment &amp; Order Approval</h3>
+      <p class="subtitle" style="margin-bottom: 0.85rem;">Confirm details before saving and emailing <strong>salesview31@gmail.com</strong>.</p>
       <div id="paymentConfirmSummaryBox" class="confirm-summary-box"></div>
       <div class="form-actions" style="justify-content: flex-end; margin-top: 1rem;">
-        <button type="button" id="cancelPaymentConfirmBtn" class="btn btn-secondary">No, Review Details</button>
-        <button type="button" id="confirmProcessPaymentBtn" class="btn btn-primary">Yes, Process Payment</button>
+        <button type="button" id="cancelPaymentConfirmBtn" class="btn btn-secondary">No, Review</button>
+        <button type="button" id="confirmProcessPaymentBtn" class="btn btn-primary">Yes, Process &amp; Notify</button>
       </div>
     </div>
   </div>
 
-  <!-- =========================================================
-       RECEIPT PRINT MODAL (A4 RETAIL CUSTOMER COPY ONLY OR THERMAL)
-       ========================================================= -->
   <div id="receiptPrintModal" class="receipt-modal-backdrop hidden">
     <div class="receipt-modal-toolbar no-print">
       <strong id="receiptPreviewHeaderLabel">Receipt Preview (A4 Retail Customer Copy — 1 Page)</strong>
       <div class="form-actions">
-        <label for="receiptPaperFormatSelect" class="inline-label">Paper Format:</label>
         <select id="receiptPaperFormatSelect" class="period-select">
           <option value="a4" selected>A4 Retail Customer Copy (1 Page)</option>
           <option value="thermal">Thermal Roll Paper (80mm Centered)</option>
@@ -1115,13 +1133,9 @@
         <button type="button" id="closeReceiptModalBtn" class="btn btn-secondary">Close</button>
       </div>
     </div>
-
     <div id="receiptSheetContainer" class="receipt-a4-portrait"></div>
   </div>
 
-  <!-- =========================================================
-       INVOICE PRINT PREVIEW MODAL (1-PAGE A4 PORTRAIT)
-       ========================================================= -->
   <div id="invoicePrintModal" class="receipt-modal-backdrop hidden">
     <div class="receipt-modal-toolbar no-print">
       <strong>Customer Invoice Preview (A4 Portrait — 1 Page)</strong>
@@ -1130,13 +1144,9 @@
         <button type="button" id="closeInvoiceModalBtn" class="btn btn-secondary">Close</button>
       </div>
     </div>
-
     <div id="invoiceSheetContainer" class="invoice-a4-sheet"></div>
   </div>
 
-  <!-- =========================================================
-       REPORT PDF PRINT MODAL
-       ========================================================= -->
   <div id="reportPrintModal" class="receipt-modal-backdrop hidden">
     <div class="receipt-modal-toolbar no-print">
       <strong id="reportPrintTitleLabel">Report PDF Preview</strong>
@@ -1145,7 +1155,6 @@
         <button type="button" id="closeReportModalBtn" class="btn btn-secondary">Close</button>
       </div>
     </div>
-
     <div id="reportSheetContainer" class="report-pdf-sheet"></div>
   </div>
 
