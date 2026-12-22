@@ -1176,3 +1176,14 @@ async function initApp() {
 }
 
 initApp();
+function activateTab(tabName) {
+  document.querySelectorAll(".nav-btn").forEach((b) => b.classList.remove("active"));
+  document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+
+  const navBtn = document.querySelector(`.nav-btn[data-tab="${tabName}"]`);
+  const panel = document.getElementById(`tab-${tabName}`);
+  if (navBtn && !navBtn.classList.contains("hidden") && panel) {
+    navBtn.classList.add("active");
+    panel.classList.add("active");
+  }
+}
