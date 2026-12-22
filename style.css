@@ -1045,3 +1045,10 @@ td.num {
     max-width: 100%;
   }
 }
+.tab-panel {
+  display: none;
+}
+
+.tab-panel.active {
+  display: block;
+}
