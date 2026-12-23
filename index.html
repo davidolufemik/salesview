@@ -86,7 +86,7 @@
         </form>
       </div>
 
-      <!-- SUPER ADMIN SIGN UP FORM (Username + Email + Password + View Before Sending) -->
+      <!-- SUPER ADMIN SIGN UP + MANDATORY EMAIL VERIFICATION -->
       <div id="signUpContainer" class="hidden">
         <form id="superAdminRegForm" class="stack-form">
           <div class="form-group">
@@ -102,7 +102,7 @@
             <input type="text" id="regUsername" placeholder="e.g., david_admin" required />
           </div>
           <div class="form-group">
-            <label for="regAdminEmail">Super Admin Email *</label>
+            <label for="regAdminEmail">Super Admin Email (Verification Sent Here) *</label>
             <input type="email" id="regAdminEmail" placeholder="e.g., admin@salesview.ng" required />
           </div>
           <div class="form-group">
@@ -127,12 +127,30 @@
 
           <div id="regError" class="error-text hidden"></div>
           <button type="submit" id="sendSignUpBtn" class="btn btn-primary btn-block">
-            Create Super Admin Account &amp; Send Verification
+            Send Verification Code to Email
           </button>
+        </form>
+
+        <form id="signUpVerifyForm" class="stack-form hidden verification-box">
+          <div id="signUpVerifyNotice" class="verify-notice">
+            Enter the 6-digit verification code sent to your email.
+          </div>
+          <div class="form-group">
+            <label for="signUpVerifyCode">6-Digit Verification Code *</label>
+            <input type="text" id="signUpVerifyCode" maxlength="6" placeholder="e.g., 123456" required />
+          </div>
+          <div id="signUpVerifyError" class="error-text hidden"></div>
+          <button type="submit" id="confirmSignUpVerifyBtn" class="btn btn-primary btn-block">
+            Verify &amp; Create Account
+          </button>
+          <div class="form-actions">
+            <button type="button" id="resendSignUpCodeBtn" class="btn btn-secondary">Resend Code</button>
+            <button type="button" id="cancelSignUpVerifyBtn" class="btn btn-secondary">Edit Details</button>
+          </div>
         </form>
       </div>
 
-      <!-- ASSIGNED STAFF ACTIVATION (Set Password on Own Device) -->
+      <!-- ASSIGNED STAFF ACTIVATION -->
       <div id="activateContainer" class="hidden">
         <form id="staffActivateForm" class="stack-form">
           <div class="verify-notice">
@@ -195,13 +213,13 @@
       </div>
 
       <nav class="nav-menu">
-        <button class="nav-btn active" data-tab="dashboard">Dashboard</button>
-        <button class="nav-btn" data-tab="purchase-records">Purchase Records</button>
-        <button class="nav-btn" data-tab="daily-sales">Daily Sales</button>
-        <button class="nav-btn" data-tab="payments">Payments</button>
-        <button class="nav-btn" data-tab="expenses">Expenses</button>
-        <button class="nav-btn" data-tab="credit-part-payment">Credit Sales &amp; Part Payment</button>
-        <button class="nav-btn" data-tab="team-settings">Team &amp; Settings</button>
+        <button type="button" class="nav-btn active" data-tab="dashboard">Dashboard</button>
+        <button type="button" class="nav-btn" data-tab="purchase-records">Purchase Records</button>
+        <button type="button" class="nav-btn" data-tab="daily-sales">Daily Sales</button>
+        <button type="button" class="nav-btn" data-tab="payments">Payments</button>
+        <button type="button" class="nav-btn" data-tab="expenses">Expenses</button>
+        <button type="button" class="nav-btn" data-tab="credit-part-payment">Credit Sales &amp; Part Payment</button>
+        <button type="button" class="nav-btn" data-tab="team-settings">Team &amp; Settings</button>
       </nav>
 
       <div class="sidebar-footer">
@@ -456,13 +474,6 @@
             </div>
           </div>
 
-          <div class="legend-bar">
-            <span class="legend-item"><i class="dot dot-black"></i> Zero Level (Black)</span>
-            <span class="legend-item"><i class="dot dot-red"></i> Minimum Level (Red)</span>
-            <span class="legend-item"><i class="dot dot-yellow"></i> Re-Order Level (Yellow)</span>
-            <span class="legend-item"><i class="dot dot-green"></i> Maximum / Healthy Level (Green)</span>
-          </div>
-
           <div class="table-wrapper">
             <table>
               <thead>
@@ -507,7 +518,7 @@
               <strong id="liveSheetGrossProfit" class="kpi-value success">₦0.00</strong>
             </div>
             <div class="kpi-card finance-restricted">
-              <span class="kpi-label">Selected Month Sales</span>
+              <span class="kpi-label">Selected Month Sales (<span id="selectedMonthLabel"></span>)</span>
               <strong id="monthlySalesTotal" class="kpi-value">₦0.00</strong>
             </div>
           </div>
@@ -597,7 +608,7 @@
         <header class="page-header">
           <div>
             <h2>Payments, Receipts &amp; Invoices</h2>
-            <p class="subtitle">Process customer payments (with EmailJS approval request to salesview31@gmail.com) and print receipts or invoices.</p>
+            <p class="subtitle">Process customer payments (with EmailJS approval request to salesview31@gmail.com) and print thermal receipts or invoices.</p>
           </div>
           <div class="kpi-row">
             <div class="kpi-card">
@@ -819,12 +830,12 @@
         </div>
       </section>
 
-      <!-- 5. EXPENSES TAB -->
+      <!-- 5. EXPENSES TAB (IMMUTABLE / LOCKED) -->
       <section id="tab-expenses" class="tab-panel">
         <header class="page-header">
           <div>
             <h2>Expenses</h2>
-            <p class="subtitle">Record and edit utilities, purchases, and operating expenses.</p>
+            <p class="subtitle">Record utilities, purchases, and operating expenses. Saved expenses are locked and cannot be edited or deleted.</p>
           </div>
           <div class="kpi-card finance-restricted">
             <span class="kpi-label">Total Recorded Expenses</span>
@@ -833,12 +844,8 @@
         </header>
 
         <div class="card" id="expenseFormCard">
-          <div class="card-header-flex">
-            <h3 id="expenseFormTitle">Record Expense</h3>
-            <button type="button" id="cancelExpenseEditBtn" class="btn btn-secondary hidden">Cancel Edit</button>
-          </div>
+          <h3>Record Expense</h3>
           <form id="expenseForm" class="form-grid">
-            <input type="hidden" id="editingExpenseId" value="" />
             <div class="form-group">
               <label for="expDate">1. Expense Date *</label>
               <input type="date" id="expDate" required />
@@ -883,7 +890,7 @@
         </div>
 
         <div class="card">
-          <h3>Expenses Ledger</h3>
+          <h3>Expenses Ledger (Locked)</h3>
           <div class="table-wrapper">
             <table>
               <thead>
@@ -894,8 +901,7 @@
                   <th>Payment Method</th>
                   <th>Reference / Notes</th>
                   <th class="num finance-restricted">Amount (₦)</th>
-                  <th>Edit</th>
-                  <th class="super-admin-col">Delete</th>
+                  <th>Recorded By</th>
                 </tr>
               </thead>
               <tbody id="expensesTableBody"></tbody>
@@ -1022,7 +1028,7 @@
                 <span id="settingsLogoPlaceholder" class="muted">Using Sales View SV emblem</span>
               </div>
               <div class="form-actions">
-                <button type="submit" class="btn btn-primary">Save Settings</button>
+                <button type="submit" id="saveOrgSettingsBtn" class="btn btn-primary">Save Settings</button>
                 <button type="button" id="clearCustomLogoBtn" class="btn btn-secondary">Use Default SV Logo</button>
               </div>
               <span id="orgToast" class="toast-msg"></span>
@@ -1039,7 +1045,6 @@
               <div class="form-group">
                 <label for="memberEmail">Assigned Staff Email *</label>
                 <input type="email" id="memberEmail" placeholder="tunde@organization.com" required />
-                <small class="muted">Staff uses <strong>Staff Activate</strong> on their device to set their password.</small>
               </div>
               <div class="form-group">
                 <label>Assign Responsibilities *</label>
@@ -1056,7 +1061,20 @@
         </div>
 
         <div class="card" id="servicesSetupCard">
-          <h3>Services Rendered (Linked to Purchase Records Stock)</h3>
+          <h3>Services Rendered (Linked to Invoices &amp; Purchase Stock)</h3>
+          <form id="addCustomServiceForm" class="form-grid" style="margin-bottom: 1rem;">
+            <div class="form-group">
+              <label for="customServiceName">Service / Item Name</label>
+              <input type="text" id="customServiceName" placeholder="e.g., Delivery & Setup" required />
+            </div>
+            <div class="form-group">
+              <label for="customServicePrice">Default Price (₦)</label>
+              <input type="number" id="customServicePrice" min="0" step="0.01" placeholder="0.00" required />
+            </div>
+            <div class="form-group" style="justify-content: flex-end;">
+              <button type="submit" class="btn btn-secondary">+ Add Service for Invoices</button>
+            </div>
+          </form>
           <div class="table-wrapper">
             <table>
               <thead>
@@ -1123,22 +1141,22 @@
 
   <div id="receiptPrintModal" class="receipt-modal-backdrop hidden">
     <div class="receipt-modal-toolbar no-print">
-      <strong id="receiptPreviewHeaderLabel">Receipt Preview (A4 Retail Customer Copy — 1 Page)</strong>
+      <strong id="receiptPreviewHeaderLabel">Receipt Preview (80mm Thermal Roll)</strong>
       <div class="form-actions">
         <select id="receiptPaperFormatSelect" class="period-select">
-          <option value="a4" selected>A4 Retail Customer Copy (1 Page)</option>
-          <option value="thermal">Thermal Roll Paper (80mm Centered)</option>
+          <option value="thermal" selected>Thermal Roll Paper (80mm)</option>
+          <option value="a4">A4 Retail Customer Copy</option>
         </select>
         <button type="button" id="printReceiptNowBtn" class="btn btn-primary">Print / Save PDF</button>
         <button type="button" id="closeReceiptModalBtn" class="btn btn-secondary">Close</button>
       </div>
     </div>
-    <div id="receiptSheetContainer" class="receipt-a4-portrait"></div>
+    <div id="receiptSheetContainer" class="receipt-thermal-80mm"></div>
   </div>
 
   <div id="invoicePrintModal" class="receipt-modal-backdrop hidden">
     <div class="receipt-modal-toolbar no-print">
-      <strong>Customer Invoice Preview (A4 Portrait — 1 Page)</strong>
+      <strong>Customer Invoice Preview (A4 Portrait)</strong>
       <div class="form-actions">
         <button type="button" id="printInvoiceNowBtn" class="btn btn-primary">Print / Save PDF</button>
         <button type="button" id="closeInvoiceModalBtn" class="btn btn-secondary">Close</button>
