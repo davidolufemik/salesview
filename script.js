@@ -92,7 +92,17 @@ async function apiRequest(path, method = "GET", body = null) {
   if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
   return data;
 }
-
+function formatErrorMessage(err) {
+  if (!err) return "Unknown error";
+  if (typeof err === "string") return err;
+  if (err.text) return `${err.status || ""} ${err.text}`.trim();
+  if (err.message) return err.message;
+  try {
+    return JSON.stringify(err);
+  } catch {
+    return String(err);
+  }
+}
 async function sendEmailJsVerification(toEmail, username, code, purpose) {
   if (!window.emailjs) throw new Error("Email service unavailable.");
   await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_VERIFY_TEMPLATE_ID, {
@@ -247,7 +257,7 @@ function setAuthMode(mode) {
 modeSignInBtn.addEventListener("click", () => setAuthMode("signin"));
 modeSignUpBtn.addEventListener("click", () => setAuthMode("signup"));
 modeActivateBtn.addEventListener("click", () => setAuthMode("activate"));
-
+errEl.textContent = `Could not send verification email to ${email}: ${formatErrorMessage(err)}`;
 superAdminRegForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   const errEl = document.getElementById("regError");
