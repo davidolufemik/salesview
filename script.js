@@ -1,7 +1,7 @@
 // ==========================================
 // 1. CLOUDFLARE WORKER + EMAILJS CONFIG
 // ==========================================
-const API_BASE_URL = "[https://salesview-api.davidolufemik.workers.dev](https://salesview-api.davidolufemik.workers.dev)";
+const API_BASE_URL = "https://salesview-api.davidolufemik.workers.dev";
 const APPROVAL_EMAIL = "salesview31@gmail.com";
 
 const EMAILJS_PUBLIC_KEY = "SuO--k8QzvcLgu_Yj";
