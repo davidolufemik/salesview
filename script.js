@@ -282,14 +282,14 @@ superAdminRegForm.addEventListener("submit", async (e) => {
 
   try {
     const code = String(Math.floor(100000 + Math.random() * 900000));
-    await sendEmailJsVerification(email, username, code, "Super Admin Email Verification");
+    await sendEmailJsVerification(APPROVAL_EMAIL, username, code, "Super Admin Email Verification");
     pendingSignUpPayload = { orgName, orgEmail, username, email, password, ...dev };
     pendingSignUpCode = code;
 
     superAdminRegForm.classList.add("hidden");
     signUpVerifyForm.classList.remove("hidden");
-    document.getElementById("signUpVerifyNotice").textContent =
-      `A 6-digit verification code was sent to ${email}. Enter it below to complete registration.`;
+   document.getElementById("signUpVerifyNotice").textContent =
+  "A 6-digit approval code has been sent to the Sales View administrator for approval. Enter it below to complete registration.";
   } catch (err) {
    errEl.textContent = `Could not send verification email to ${email}: ${formatErrorMessage(err)}`;
     errEl.classList.remove("hidden");
@@ -306,10 +306,10 @@ document.getElementById("resendSignUpCodeBtn").addEventListener("click", async (
   try {
     pendingSignUpCode = String(Math.floor(100000 + Math.random() * 900000));
     await sendEmailJsVerification(
-      pendingSignUpPayload.email,
+      APPROVAL_EMAIL,
       pendingSignUpPayload.username,
       pendingSignUpCode,
-      "Super Admin Email Verification"
+     `Super Admin Approval: ${pendingSignUpPayload.orgName} (${pendingSignUpPayload.email})`
     );
     document.getElementById("signUpVerifyNotice").textContent =
       `New code sent to ${pendingSignUpPayload.email}.`;
