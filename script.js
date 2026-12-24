@@ -257,7 +257,6 @@ function setAuthMode(mode) {
 modeSignInBtn.addEventListener("click", () => setAuthMode("signin"));
 modeSignUpBtn.addEventListener("click", () => setAuthMode("signup"));
 modeActivateBtn.addEventListener("click", () => setAuthMode("activate"));
-errEl.textContent = `Could not send verification email to ${email}: ${formatErrorMessage(err)}`;
 superAdminRegForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   const errEl = document.getElementById("regError");
@@ -292,7 +291,7 @@ superAdminRegForm.addEventListener("submit", async (e) => {
     document.getElementById("signUpVerifyNotice").textContent =
       `A 6-digit verification code was sent to ${email}. Enter it below to complete registration.`;
   } catch (err) {
-    errEl.textContent = `Could not send verification email to ${email}: ${err.message || err}`;
+   errEl.textContent = `Could not send verification email to ${email}: ${formatErrorMessage(err)}`;
     errEl.classList.remove("hidden");
   } finally {
     btn.disabled = false;
