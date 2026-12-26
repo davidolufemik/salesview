@@ -9,9 +9,10 @@
   const DEFAULT_ORG_NAME = "CIS Technologies";
 
   const EMAILJS_CONFIG = {
-    publicKey: "YOUR_EMAILJS_PUBLIC_KEY",
-    serviceId: "YOUR_EMAILJS_SERVICE_ID",
-    verificationTemplateId: "YOUR_EMAILJS_TEMPLATE_ID"
+  publicKey: "YOUR_ACTUAL_PUBLIC_KEY",
+  serviceId: "YOUR_ACTUAL_SERVICE_ID",
+  verificationTemplateId: "template_jco2o8r"
+};
   };
 
   // =========================================================================
