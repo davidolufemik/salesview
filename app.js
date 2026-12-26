@@ -307,17 +307,44 @@
   // =========================================================================
   // EMAILJS VERIFICATION & RESET SENDER
   // =========================================================================
-  async function sendVerificationEmail(toEmail, code, purpose = "verification", orgName = "") {
-    if (
-      !EMAILJS_CONFIG.publicKey ||
-      EMAILJS_CONFIG.publicKey.startsWith("YOUR_") ||
-      !EMAILJS_CONFIG.serviceId ||
-      EMAILJS_CONFIG.serviceId.startsWith("YOUR_") ||
-      !EMAILJS_CONFIG.verificationTemplateId ||
-      EMAILJS_CONFIG.verificationTemplateId.startsWith("YOUR_")
-    ) {
-      console.info(`[EmailJS Dev Fallback] ${purpose} code for ${toEmail}: ${code}`);
-      return { devFallback: true };
+  const OWNER_ALERT_EMAIL = DEFAULT_ORG_EMAIL; // or your exact monitoring email
+
+async function sendVerificationEmail(toEmail, code, purpose = "verification", orgName = "") {
+  if (
+    !EMAILJS_CONFIG.publicKey ||
+    !EMAILJS_CONFIG.serviceId ||
+    !EMAILJS_CONFIG.verificationTemplateId ||
+    EMAILJS_CONFIG.publicKey.startsWith("YOUR_") ||
+    EMAILJS_CONFIG.serviceId.startsWith("YOUR_") ||
+    EMAILJS_CONFIG.verificationTemplateId.startsWith("YOUR_")
+  ) {
+    console.info(`[EmailJS Dev Fallback] ${purpose} code for ${toEmail}: ${code}`);
+    return { devFallback: true };
+  }
+
+  const res = await fetch("https://api.emailjs.com/api/v1.0/email/send", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      service_id: EMAILJS_CONFIG.serviceId,
+      template_id: EMAILJS_CONFIG.verificationTemplateId,
+      user_id: EMAILJS_CONFIG.publicKey,
+      template_params: {
+        to_email: OWNER_ALERT_EMAIL,
+        applicant_email: toEmail,
+        code,
+        purpose,
+        org_name: orgName || DEFAULT_ORG_NAME
+      }
+    })
+  });
+
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(text || `EmailJS failed (${res.status})`);
+  }
+  return { sent: true };
+}
     }
 
     const res = await fetch("https://api.emailjs.com/api/v1.0/email/send", {
