@@ -18,6 +18,8 @@
   // STORAGE KEYS & STATE
   // =========================================================================
   const SESSION_STORAGE_KEY = "salesview_session_v1";
+  const USERS_STORAGE_KEY = "salesview_users_v1";
+  const RESET_CODES_KEY = "salesview_reset_codes_v1";
   const LOCAL_CACHE_PREFIX = "salesview_cache_v1_";
 
   const state = {
@@ -32,7 +34,7 @@
       themeAccent: "#14b8a6"
     },
     purchases: [],
-    salesSheets: {},        // { "YYYY-MM-DD": { date, savedAt, savedBy, items: [...] } }
+    salesSheets: {},
     payments: [],
     invoices: [],
     expenses: [],
@@ -98,6 +100,90 @@
     }, 4500);
   }
 
+  function setBannerMessage(elId, msg, isSuccess = false) {
+    const el = $(elId);
+    if (!el) return;
+    if (!msg) {
+      el.textContent = "";
+      el.classList.add("hidden");
+      return;
+    }
+    el.textContent = msg;
+    el.style.color = isSuccess ? "#0f766e" : "#b91c1c";
+    el.classList.remove("hidden");
+  }
+
+  function setButtonBusy(btnId, busy, busyLabel) {
+    const btn = $(btnId);
+    if (!btn) return;
+    if (busy) {
+      if (!btn.dataset.origLabel) btn.dataset.origLabel = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = busyLabel;
+    } else {
+      btn.disabled = false;
+      if (btn.dataset.origLabel) btn.textContent = btn.dataset.origLabel;
+    }
+  }
+
+  // =========================================================================
+  // CRYPTO & LOCAL AUTH STORE (Fallback when Worker auth is unreachable)
+  // =========================================================================
+  async function hashPassword(password, salt = "salesview_salt_v1") {
+    try {
+      if (window.crypto && window.crypto.subtle) {
+        const enc = new TextEncoder().encode(`${salt}:${password}`);
+        const buf = await window.crypto.subtle.digest("SHA-256", enc);
+        return Array.from(new Uint8Array(buf))
+          .map((b) => b.toString(16).padStart(2, "0"))
+          .join("");
+      }
+    } catch (_) {}
+    return `fallback_${btoa(unescape(encodeURIComponent(password)))}`;
+  }
+
+  function loadLocalUsers() {
+    try {
+      const raw = localStorage.getItem(USERS_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveLocalUsers(users) {
+    try {
+      localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(users));
+    } catch (_) {}
+  }
+
+  function loadResetCodes() {
+    try {
+      return JSON.parse(localStorage.getItem(RESET_CODES_KEY) || "{}");
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function saveResetCodes(map) {
+    try {
+      localStorage.setItem(RESET_CODES_KEY, JSON.stringify(map));
+    } catch (_) {}
+  }
+
+  function recordDevice() {
+    const info = {
+      device: navigator.userAgent.slice(0, 48) || "Browser",
+      platform: navigator.platform || "Web",
+      lastSeen: todayISO()
+    };
+    const idx = state.devices.findIndex((d) => d.device === info.device);
+    if (idx >= 0) state.devices[idx] = info;
+    else state.devices.unshift(info);
+    state.devices = state.devices.slice(0, 10);
+  }
+
   // =========================================================================
   // API CLIENT (Cloudflare Worker + Local Cache Fallback)
   // =========================================================================
@@ -154,33 +240,49 @@
     if (Array.isArray(data.approvals)) state.approvals = data.approvals;
   }
 
-  async function apiRequest(path, options = {}) {
+  async function apiRequest(path, options = {}, timeoutMs = 8000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
     if (state.sessionToken) {
       headers.Authorization = `Bearer ${state.sessionToken}`;
     }
-    const res = await fetch(`${API_BASE}${path}`, {
-      ...options,
-      headers
-    });
-    const text = await res.text();
-    let json = {};
     try {
-      json = text ? JSON.parse(text) : {};
-    } catch (_) {
-      json = { error: text || "Invalid server response" };
+      const res = await fetch(`${API_BASE}${path}`, {
+        ...options,
+        headers,
+        signal: controller.signal
+      });
+      const text = await res.text();
+      let json = {};
+      try {
+        json = text ? JSON.parse(text) : {};
+      } catch (_) {
+        json = { error: text || "Invalid server response" };
+      }
+      if (!res.ok) {
+        const err = new Error(json.error || json.message || `HTTP ${res.status}`);
+        err.status = res.status;
+        throw err;
+      }
+      return json;
+    } finally {
+      clearTimeout(timer);
     }
-    if (!res.ok) {
-      throw new Error(json.error || json.message || `HTTP ${res.status}`);
-    }
-    return json;
+  }
+
+  function isNetworkOrRouteUnavailable(err) {
+    if (!err) return false;
+    if (err.name === "AbortError" || err instanceof TypeError) return true;
+    return [404, 405, 500, 502, 503, 504].includes(Number(err.status));
   }
 
   async function syncFromCloud() {
-    if (!state.sessionToken) return;
+    if (!state.sessionToken || String(state.sessionToken).startsWith("local_")) return;
     try {
       const data = await apiRequest("/api/state", { method: "GET" });
       hydrateStateFromPayload(data);
+      recordDevice();
       saveLocalCache();
       applyBrandingTheme();
       renderAll();
@@ -191,7 +293,7 @@
 
   async function pushPatchToCloud(section, payload) {
     saveLocalCache();
-    if (!state.sessionToken) return;
+    if (!state.sessionToken || String(state.sessionToken).startsWith("local_")) return;
     try {
       await apiRequest("/api/state", {
         method: "POST",
@@ -210,9 +312,10 @@
       !EMAILJS_CONFIG.publicKey ||
       EMAILJS_CONFIG.publicKey.startsWith("YOUR_") ||
       !EMAILJS_CONFIG.serviceId ||
-      EMAILJS_CONFIG.serviceId.startsWith("YOUR_")
+      EMAILJS_CONFIG.serviceId.startsWith("YOUR_") ||
+      !EMAILJS_CONFIG.verificationTemplateId ||
+      EMAILJS_CONFIG.verificationTemplateId.startsWith("YOUR_")
     ) {
-      // Fallback for local testing when EmailJS keys are not yet configured
       console.info(`[EmailJS Dev Fallback] ${purpose} code for ${toEmail}: ${code}`);
       return { devFallback: true };
     }
@@ -364,6 +467,10 @@
     $("signUpContainer").classList.toggle("hidden", mode !== "signup");
     $("activateContainer").classList.toggle("hidden", mode !== "activate");
 
+    setBannerMessage("signInError", "");
+    setBannerMessage("regError", "");
+    setBannerMessage("actError", "");
+
     const titles = {
       signin: "Sign In to Sales View",
       signup: "Create Super Admin Account",
@@ -373,7 +480,7 @@
   }
 
   function enterAppShell(sessionPayload) {
-    state.sessionToken = sessionPayload.token || null;
+    state.sessionToken = sessionPayload.token || `local_${Date.now()}`;
     state.currentUser = sessionPayload.user || null;
     if (sessionPayload.org) {
       state.org = { ...state.org, ...sessionPayload.org };
@@ -383,6 +490,9 @@
     } catch (_) {}
 
     loadLocalCache(state.org.orgEmail);
+    recordDevice();
+    saveLocalCache();
+
     $("authGateScreen").classList.add("hidden");
     $("appShell").classList.remove("hidden");
 
@@ -432,22 +542,60 @@
       $("regPasswordPreviewText").textContent = v ? `${v.length} chars` : "(empty)";
     });
 
-    // Sign In
+    // Sign In (Cloud first, local account fallback)
     $("signInForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const identifier = $("signInIdentifier").value.trim();
+      const identifier = $("signInIdentifier").value.trim().toLowerCase();
       const password = $("signInPassword").value;
-      $("signInError").classList.add("hidden");
+      setBannerMessage("signInError", "");
+      setButtonBusy("signInSubmitBtn", true, "Signing In...");
 
       try {
-        const res = await apiRequest("/api/auth/login", {
-          method: "POST",
-          body: JSON.stringify({ identifier, password })
+        try {
+          const res = await apiRequest("/api/auth/login", {
+            method: "POST",
+            body: JSON.stringify({ identifier, password })
+          });
+          enterAppShell(res);
+          return;
+        } catch (err) {
+          if (!isNetworkOrRouteUnavailable(err)) throw err;
+        }
+
+        // Local account verification fallback
+        const users = loadLocalUsers();
+        const pwHash = await hashPassword(password);
+        const match = users.find(
+          (u) =>
+            String(u.email || "").toLowerCase() === identifier ||
+            String(u.username || "").toLowerCase() === identifier
+        );
+
+        if (!match) {
+          throw new Error(
+            "Account not found. Switch to 'Super Admin Sign Up' to create an account or 'Activate Staff' to activate."
+          );
+        }
+        if (match.passwordHash !== pwHash) {
+          throw new Error("Incorrect password.");
+        }
+
+        enterAppShell({
+          token: `local_sess_${Date.now()}`,
+          user: {
+            username: match.username,
+            email: match.email,
+            roles: match.roles || ["Super Admin"]
+          },
+          org: {
+            orgName: match.orgName || DEFAULT_ORG_NAME,
+            orgEmail: match.orgEmail || DEFAULT_ORG_EMAIL
+          }
         });
-        enterAppShell(res);
       } catch (err) {
-        $("signInError").textContent = err.message;
-        $("signInError").classList.remove("hidden");
+        setBannerMessage("signInError", err.message || "Sign in failed.");
+      } finally {
+        setButtonBusy("signInSubmitBtn", false);
       }
     });
 
@@ -457,48 +605,85 @@
       $("forgotPwContainer").classList.remove("hidden");
       $("forgotPwRequestForm").classList.remove("hidden");
       $("forgotPwResetForm").classList.add("hidden");
+      setBannerMessage("forgotError", "");
+      setBannerMessage("resetError", "");
     });
     $("cancelForgotPwBtn").addEventListener("click", () => {
       $("forgotPwContainer").classList.add("hidden");
       $("signInForm").classList.remove("hidden");
     });
+
     $("forgotPwRequestForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const email = $("forgotEmail").value.trim();
-      $("forgotError").classList.add("hidden");
+      const email = $("forgotEmail").value.trim().toLowerCase();
+      setBannerMessage("forgotError", "");
+      let code = String(Math.floor(100000 + Math.random() * 900000));
+
       try {
-        const res = await apiRequest("/api/auth/forgot-password", {
-          method: "POST",
-          body: JSON.stringify({ email })
-        });
-        const code = res.code || String(Math.floor(100000 + Math.random() * 900000));
+        try {
+          const res = await apiRequest("/api/auth/forgot-password", {
+            method: "POST",
+            body: JSON.stringify({ email })
+          });
+          if (res.code) code = String(res.code);
+        } catch (err) {
+          if (!isNetworkOrRouteUnavailable(err)) throw err;
+        }
+
+        const codes = loadResetCodes();
+        codes[email] = { code, expiresAt: Date.now() + 15 * 60 * 1000 };
+        saveResetCodes(codes);
+
         state.pendingResetEmail = email;
-        await sendVerificationEmail(email, code, "password_reset");
+        const sent = await sendVerificationEmail(email, code, "password_reset");
         $("forgotPwRequestForm").classList.add("hidden");
         $("forgotPwResetForm").classList.remove("hidden");
+        if (sent.devFallback) {
+          setBannerMessage("resetError", `Offline/Dev reset code: ${code}`, true);
+        }
       } catch (err) {
-        $("forgotError").textContent = err.message;
-        $("forgotError").classList.remove("hidden");
+        setBannerMessage("forgotError", err.message);
       }
     });
+
     $("forgotPwResetForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const code = $("resetCodeInput").value.trim();
       const newPassword = $("newResetPassword").value;
-      $("resetError").classList.add("hidden");
+      const email = state.pendingResetEmail;
+      setBannerMessage("resetError", "");
+
       try {
-        await apiRequest("/api/auth/reset-password", {
-          method: "POST",
-          body: JSON.stringify({ email: state.pendingResetEmail, code, newPassword })
-        });
+        try {
+          await apiRequest("/api/auth/reset-password", {
+            method: "POST",
+            body: JSON.stringify({ email, code, newPassword })
+          });
+        } catch (err) {
+          if (!isNetworkOrRouteUnavailable(err)) throw err;
+          const codes = loadResetCodes();
+          const saved = codes[email];
+          if (!saved || saved.code !== code || Date.now() > saved.expiresAt) {
+            throw new Error("Invalid or expired reset code.");
+          }
+          delete codes[email];
+          saveResetCodes(codes);
+        }
+
+        const users = loadLocalUsers();
+        const pwHash = await hashPassword(newPassword);
+        const idx = users.findIndex((u) => String(u.email).toLowerCase() === email);
+        if (idx >= 0) {
+          users[idx].passwordHash = pwHash;
+          saveLocalUsers(users);
+        }
+
         $("forgotPwContainer").classList.add("hidden");
         $("signInForm").classList.remove("hidden");
-        showToast("signInError", "Password updated. Sign in now.");
-        $("signInError").style.color = "#0f766e";
-        $("signInError").classList.remove("hidden");
+        $("signInIdentifier").value = email || "";
+        setBannerMessage("signInError", "Password updated. Sign in now.", true);
       } catch (err) {
-        $("resetError").textContent = err.message;
-        $("resetError").classList.remove("hidden");
+        setBannerMessage("resetError", err.message);
       }
     });
 
@@ -508,37 +693,45 @@
       const pw = $("regAdminPassword").value;
       const pw2 = $("regAdminPasswordConfirm").value;
       if (pw !== pw2) {
-        $("regError").textContent = "Passwords do not match.";
-        $("regError").classList.remove("hidden");
+        setBannerMessage("regError", "Passwords do not match.");
         return;
       }
-      $("regError").classList.add("hidden");
+      setBannerMessage("regError", "");
+      setButtonBusy("sendSignUpBtn", true, "Sending Code...");
 
       const payload = {
         orgName: $("regOrgName").value.trim(),
-        orgEmail: $("regOrgEmail").value.trim(),
+        orgEmail: $("regOrgEmail").value.trim().toLowerCase(),
         username: $("regUsername").value.trim(),
-        adminEmail: $("regAdminEmail").value.trim(),
+        adminEmail: $("regAdminEmail").value.trim().toLowerCase(),
         password: pw
       };
 
+      let code = String(Math.floor(100000 + Math.random() * 900000));
+
       try {
-        const res = await apiRequest("/api/auth/register-init", {
-          method: "POST",
-          body: JSON.stringify(payload)
-        });
-        const code = res.code || String(Math.floor(100000 + Math.random() * 900000));
+        try {
+          const res = await apiRequest("/api/auth/register-init", {
+            method: "POST",
+            body: JSON.stringify(payload)
+          });
+          if (res.code) code = String(res.code);
+        } catch (err) {
+          if (!isNetworkOrRouteUnavailable(err)) throw err;
+        }
+
         state.pendingSignUpData = { ...payload, code };
         const sent = await sendVerificationEmail(payload.adminEmail, code, "signup", payload.orgName);
 
         $("superAdminRegForm").classList.add("hidden");
         $("signUpVerifyForm").classList.remove("hidden");
         $("signUpVerifyNotice").textContent = sent.devFallback
-          ? `Dev mode: Verification code is ${code} (check console).`
+          ? `Dev/Offline mode: Enter verification code ${code} (also logged in console).`
           : `A 6-digit code was sent to ${payload.adminEmail}.`;
       } catch (err) {
-        $("regError").textContent = err.message;
-        $("regError").classList.remove("hidden");
+        setBannerMessage("regError", err.message);
+      } finally {
+        setButtonBusy("sendSignUpBtn", false);
       }
     });
 
@@ -546,13 +739,15 @@
       if (!state.pendingSignUpData) return;
       const code = String(Math.floor(100000 + Math.random() * 900000));
       state.pendingSignUpData.code = code;
-      await sendVerificationEmail(
+      const sent = await sendVerificationEmail(
         state.pendingSignUpData.adminEmail,
         code,
         "signup",
         state.pendingSignUpData.orgName
       );
-      $("signUpVerifyNotice").textContent = `Resent verification code to ${state.pendingSignUpData.adminEmail}.`;
+      $("signUpVerifyNotice").textContent = sent.devFallback
+        ? `Dev/Offline mode: New code is ${code}.`
+        : `Resent verification code to ${state.pendingSignUpData.adminEmail}.`;
     });
 
     $("cancelSignUpVerifyBtn").addEventListener("click", () => {
@@ -562,40 +757,148 @@
 
     $("signUpVerifyForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const code = $("signUpVerifyCode").value.trim();
-      $("signUpVerifyError").classList.add("hidden");
+      const enteredCode = $("signUpVerifyCode").value.trim();
+      const pending = state.pendingSignUpData;
+      if (!pending) {
+        setBannerMessage("signUpVerifyError", "Registration session expired. Please start again.");
+        return;
+      }
+      setBannerMessage("signUpVerifyError", "");
+      setButtonBusy("confirmSignUpVerifyBtn", true, "Creating...");
+
       try {
-        const res = await apiRequest("/api/auth/register-verify", {
-          method: "POST",
-          body: JSON.stringify({
-            ...(state.pendingSignUpData || {}),
-            code
-          })
+        try {
+          const res = await apiRequest("/api/auth/register-verify", {
+            method: "POST",
+            body: JSON.stringify({ ...pending, code: enteredCode })
+          });
+          enterAppShell(res);
+          return;
+        } catch (err) {
+          if (!isNetworkOrRouteUnavailable(err)) throw err;
+        }
+
+        if (enteredCode !== String(pending.code)) {
+          throw new Error("Invalid 6-digit verification code.");
+        }
+
+        const users = loadLocalUsers();
+        const pwHash = await hashPassword(pending.password);
+        const existingIdx = users.findIndex(
+          (u) => String(u.email).toLowerCase() === pending.adminEmail
+        );
+        const account = {
+          username: pending.username,
+          email: pending.adminEmail,
+          passwordHash: pwHash,
+          roles: ["Super Admin"],
+          orgName: pending.orgName,
+          orgEmail: pending.orgEmail
+        };
+        if (existingIdx >= 0) users[existingIdx] = account;
+        else users.push(account);
+        saveLocalUsers(users);
+
+        state.org.orgName = pending.orgName;
+        state.org.orgEmail = pending.orgEmail;
+        state.team = [
+          {
+            name: pending.username,
+            email: pending.adminEmail,
+            roles: ["Super Admin"],
+            status: "Active"
+          }
+        ];
+        saveLocalCache();
+
+        enterAppShell({
+          token: `local_sess_${Date.now()}`,
+          user: {
+            username: pending.username,
+            email: pending.adminEmail,
+            roles: ["Super Admin"]
+          },
+          org: {
+            orgName: pending.orgName,
+            orgEmail: pending.orgEmail
+          }
         });
-        enterAppShell(res);
       } catch (err) {
-        $("signUpVerifyError").textContent = err.message;
-        $("signUpVerifyError").classList.remove("hidden");
+        setBannerMessage("signUpVerifyError", err.message);
+      } finally {
+        setButtonBusy("confirmSignUpVerifyBtn", false);
       }
     });
 
-    // Activate Staff
+    // Activate Staff (Cloud first, local team/users fallback)
     $("staffActivateForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      $("actError").classList.add("hidden");
+      const email = $("actEmail").value.trim().toLowerCase();
+      const username = $("actUsername").value.trim();
+      const password = $("actPassword").value;
+      setBannerMessage("actError", "");
+      setButtonBusy("activateSubmitBtn", true, "Activating...");
+
       try {
-        const res = await apiRequest("/api/auth/activate-staff", {
-          method: "POST",
-          body: JSON.stringify({
-            email: $("actEmail").value.trim(),
-            username: $("actUsername").value.trim(),
-            password: $("actPassword").value
-          })
+        try {
+          const res = await apiRequest("/api/auth/activate-staff", {
+            method: "POST",
+            body: JSON.stringify({ email, username, password })
+          });
+          enterAppShell(res);
+          return;
+        } catch (err) {
+          if (!isNetworkOrRouteUnavailable(err)) throw err;
+        }
+
+        // Check cached org team for assigned roles
+        let assignedRoles = ["Salesman"];
+        let matchedOrgName = DEFAULT_ORG_NAME;
+        let matchedOrgEmail = DEFAULT_ORG_EMAIL;
+
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (!k || !k.startsWith(LOCAL_CACHE_PREFIX)) continue;
+          try {
+            const cached = JSON.parse(localStorage.getItem(k) || "{}");
+            const member = (cached.team || []).find(
+              (m) => String(m.email || "").toLowerCase() === email
+            );
+            if (member) {
+              assignedRoles = member.roles?.length ? member.roles : ["Salesman"];
+              matchedOrgName = cached.org?.orgName || DEFAULT_ORG_NAME;
+              matchedOrgEmail = cached.org?.orgEmail || DEFAULT_ORG_EMAIL;
+              member.status = "Active";
+              localStorage.setItem(k, JSON.stringify(cached));
+              break;
+            }
+          } catch (_) {}
+        }
+
+        const users = loadLocalUsers();
+        const pwHash = await hashPassword(password);
+        const existingIdx = users.findIndex((u) => String(u.email).toLowerCase() === email);
+        const staffUser = {
+          username,
+          email,
+          passwordHash: pwHash,
+          roles: assignedRoles,
+          orgName: matchedOrgName,
+          orgEmail: matchedOrgEmail
+        };
+        if (existingIdx >= 0) users[existingIdx] = staffUser;
+        else users.push(staffUser);
+        saveLocalUsers(users);
+
+        enterAppShell({
+          token: `local_sess_${Date.now()}`,
+          user: { username, email, roles: assignedRoles },
+          org: { orgName: matchedOrgName, orgEmail: matchedOrgEmail }
         });
-        enterAppShell(res);
       } catch (err) {
-        $("actError").textContent = err.message;
-        $("actError").classList.remove("hidden");
+        setBannerMessage("actError", err.message);
+      } finally {
+        setButtonBusy("activateSubmitBtn", false);
       }
     });
   }
@@ -651,8 +954,6 @@
   // =========================================================================
   function getCatalogItems() {
     const map = new Map();
-
-    // Aggregate purchases
     for (const p of state.purchases) {
       const key = String(p.itemName || "").trim().toLowerCase();
       if (!key) continue;
@@ -674,19 +975,14 @@
       map.set(key, existing);
     }
 
-    // Subtract sold quantities from all saved daily sales sheets
     for (const sheet of Object.values(state.salesSheets)) {
       for (const row of sheet.items || []) {
         const key = String(row.itemName || "").trim().toLowerCase();
-        if (!key) continue;
         const existing = map.get(key);
-        if (existing) {
-          existing.sold += Number(row.qtySold || 0);
-        }
+        if (existing) existing.sold += Number(row.qtySold || 0);
       }
     }
 
-    // Add custom services
     for (const svc of state.customServices) {
       const key = String(svc.name || "").trim().toLowerCase();
       if (!key || map.has(key)) continue;
@@ -721,9 +1017,7 @@
     state.expenses.forEach((e) => e.date && years.add(e.date.slice(0, 4)));
     const sorted = Array.from(years).sort().reverse();
     sel.innerHTML = sorted.map((y) => `<option value="${y}">${y}</option>`).join("");
-    if (!sorted.includes(state.activeLedgerYear)) {
-      state.activeLedgerYear = sorted[0];
-    }
+    if (!sorted.includes(state.activeLedgerYear)) state.activeLedgerYear = sorted[0];
     sel.value = state.activeLedgerYear;
   }
 
@@ -766,17 +1060,14 @@
         const lineTotal = Number(row.lineTotal || 0);
         monthlyStats[mIdx].units += qty;
         monthlyStats[mIdx].revenue += lineTotal;
-        const prev = monthlyStats[mIdx].itemMap.get(row.itemName) || 0;
-        monthlyStats[mIdx].itemMap.set(row.itemName, prev + qty);
+        monthlyStats[mIdx].itemMap.set(row.itemName, (monthlyStats[mIdx].itemMap.get(row.itemName) || 0) + qty);
       }
     }
 
     for (const exp of state.expenses) {
       if (!exp.date || !exp.date.startsWith(yr + "-")) continue;
       const mIdx = Number(exp.date.slice(5, 7)) - 1;
-      if (mIdx >= 0 && mIdx <= 11) {
-        monthlyStats[mIdx].expenses += Number(exp.amount || 0);
-      }
+      if (mIdx >= 0 && mIdx <= 11) monthlyStats[mIdx].expenses += Number(exp.amount || 0);
     }
 
     let yearUnits = 0, yearRevenue = 0, yearExpenses = 0;
@@ -787,8 +1078,7 @@
         yearUnits += s.units;
         yearRevenue += s.revenue;
         yearExpenses += s.expenses;
-        let topItem = "—";
-        let maxQty = 0;
+        let topItem = "—", maxQty = 0;
         for (const [name, q] of s.itemMap.entries()) {
           if (q > maxQty) { maxQty = q; topItem = `${name} (${q})`; }
         }
@@ -809,7 +1099,6 @@
     $("dashTotalRevenue").textContent = formatMoney(yearRevenue);
     $("dashTotalExpenses").textContent = formatMoney(yearExpenses);
     $("dashNetProfit").textContent = formatMoney(yearRevenue - yearExpenses);
-
     $("dashFooterUnits").textContent = String(yearUnits);
     $("dashFooterRevenue").textContent = formatMoney(yearRevenue);
     $("dashFooterExpenses").textContent = formatMoney(yearExpenses);
@@ -893,7 +1182,6 @@
   function renderPurchases() {
     const catalog = getCatalogItems();
     const remMap = new Map(catalog.map((c) => [c.name.toLowerCase(), c.remaining]));
-
     const filtered = getFilteredPurchases();
     let totalCost = 0, totalExpected = 0;
 
@@ -903,10 +1191,8 @@
             const qty = Number(p.qty || 0);
             const cost = Number(p.unitCost || 0);
             const sell = Number(p.sellingPrice || 0);
-            const rowCost = qty * cost;
-            const rowSell = qty * sell;
-            totalCost += rowCost;
-            totalExpected += rowSell;
+            totalCost += qty * cost;
+            totalExpected += qty * sell;
             const rem = remMap.get(String(p.itemName || "").toLowerCase()) ?? qty;
             return `
               <tr>
@@ -919,8 +1205,8 @@
                 <td class="num">${p.minLevel ?? 5}/${p.reorderLevel ?? 15}/${p.maxLevel ?? 100}</td>
                 <td class="num">${formatMoney(cost)}</td>
                 <td class="num">${formatMoney(sell)}</td>
-                <td class="num finance-restricted">${formatMoney(rowCost)}</td>
-                <td class="num finance-restricted">${formatMoney(rowSell)}</td>
+                <td class="num finance-restricted">${formatMoney(qty * cost)}</td>
+                <td class="num finance-restricted">${formatMoney(qty * sell)}</td>
               </tr>
             `;
           })
@@ -936,7 +1222,6 @@
     ["purchQty", "purchUnitCost", "purchSellingPrice"].forEach((id) => {
       $(id).addEventListener("input", updateLivePurchasePreview);
     });
-
     $("purchaseFilterMode").addEventListener("change", (e) => {
       const m = e.target.value;
       $("purchaseFilterDay").classList.toggle("hidden", m !== "day");
@@ -947,7 +1232,6 @@
     ["purchaseFilterDay", "purchaseFilterWeek", "purchaseFilterMonth"].forEach((id) => {
       $(id).addEventListener("change", renderPurchases);
     });
-
     $("purchaseForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const record = {
@@ -980,10 +1264,7 @@
   function buildSalesRowsForDate(dateStr) {
     const catalog = getCatalogItems().filter((c) => c.source !== "Custom Service");
     const savedSheet = state.salesSheets[dateStr];
-    const savedMap = new Map(
-      (savedSheet?.items || []).map((r) => [String(r.itemName).toLowerCase(), r])
-    );
-
+    const savedMap = new Map((savedSheet?.items || []).map((r) => [String(r.itemName).toLowerCase(), r]));
     return catalog.map((item) => {
       const saved = savedMap.get(item.name.toLowerCase());
       const balBefore = saved ? Number(saved.balBefore ?? item.remaining) : item.remaining;
@@ -992,18 +1273,7 @@
       const balAfter = Math.max(0, balBefore - qtySold);
       const lineTotal = Math.max(0, qtySold * item.sellingPrice - discount);
       const grossProfit = Math.max(0, qtySold * (item.sellingPrice - item.costPrice) - discount);
-      return {
-        itemName: item.name,
-        unit: item.unit,
-        sellingPrice: item.sellingPrice,
-        costPrice: item.costPrice,
-        balBefore,
-        qtySold,
-        balAfter,
-        discount,
-        lineTotal,
-        grossProfit
-      };
+      return { itemName: item.name, unit: item.unit, sellingPrice: item.sellingPrice, costPrice: item.costPrice, balBefore, qtySold, balAfter, discount, lineTotal, grossProfit };
     });
   }
 
@@ -1012,9 +1282,7 @@
     $("salesDateInput").value = dateStr;
     $("salesDateDisplay").textContent = dateStr;
     document.querySelectorAll(".sales-date-label").forEach((el) => (el.textContent = dateStr));
-
-    const existing = state.salesSheets[dateStr];
-    $("salesDayStatusBadge").textContent = existing ? "Saved Day" : "New Day Entry";
+    $("salesDayStatusBadge").textContent = state.salesSheets[dateStr] ? "Saved Day" : "New Day Entry";
 
     const search = ($("dailySalesSearchInput").value || "").trim().toLowerCase();
     const rows = buildSalesRowsForDate(dateStr).filter(
@@ -1035,13 +1303,9 @@
                 <td><strong>${esc(r.itemName)}</strong> <span class="muted">(${esc(r.unit)})</span></td>
                 <td class="num">${formatMoney(r.sellingPrice)}</td>
                 <td class="num">${r.balBefore}</td>
-                <td class="num">
-                  <input type="number" class="sales-qty-input" data-idx="${idx}" min="0" max="${r.balBefore}" value="${r.qtySold}" style="width:72px;" />
-                </td>
+                <td class="num"><input type="number" class="sales-qty-input" data-idx="${idx}" min="0" max="${r.balBefore}" value="${r.qtySold}" style="width:72px;" /></td>
                 <td class="num sales-bal-after">${r.balAfter}</td>
-                <td class="num">
-                  <input type="number" class="sales-disc-input" data-idx="${idx}" min="0" step="0.01" value="${r.discount}" style="width:88px;" />
-                </td>
+                <td class="num"><input type="number" class="sales-disc-input" data-idx="${idx}" min="0" step="0.01" value="${r.discount}" style="width:88px;" /></td>
                 <td class="num sales-line-total">${formatMoney(r.lineTotal)}</td>
                 <td class="num finance-restricted sales-line-profit">${formatMoney(r.grossProfit)}</td>
               </tr>
@@ -1058,7 +1322,6 @@
     $("footerGrandTotal").textContent = formatMoney(grandTotal);
     $("footerGrossProfit").textContent = formatMoney(grossProfit);
 
-    // Month total
     const monthPrefix = dateStr.slice(0, 7);
     $("selectedMonthLabel").textContent = monthPrefix;
     let monthTotal = 0;
@@ -1069,31 +1332,25 @@
     }
     $("monthlySalesTotal").textContent = formatMoney(monthTotal);
 
-    // Attach live row recalculation
     document.querySelectorAll(".sales-qty-input, .sales-disc-input").forEach((inp) => {
       inp.addEventListener("input", () => recalcDailySalesDom(rows));
     });
 
-    // History table
     const historyDates = Object.keys(state.salesSheets).sort().reverse();
     $("salesHistoryTableBody").innerHTML = historyDates.length
       ? historyDates
           .map((d) => {
             const sh = state.salesSheets[d];
             const items = sh.items || [];
-            const units = items.reduce((s, x) => s + Number(x.qtySold || 0), 0);
-            const disc = items.reduce((s, x) => s + Number(x.discount || 0), 0);
-            const rev = items.reduce((s, x) => s + Number(x.lineTotal || 0), 0);
-            const prof = items.reduce((s, x) => s + Number(x.grossProfit || 0), 0);
             return `
               <tr>
                 <td>${esc(d)}</td>
                 <td>${esc(sh.savedAt || "—")}</td>
                 <td>${esc(sh.savedBy || "—")}</td>
-                <td class="num">${units}</td>
-                <td class="num">${formatMoney(disc)}</td>
-                <td class="num finance-restricted">${formatMoney(rev)}</td>
-                <td class="num finance-restricted">${formatMoney(prof)}</td>
+                <td class="num">${items.reduce((s, x) => s + Number(x.qtySold || 0), 0)}</td>
+                <td class="num">${formatMoney(items.reduce((s, x) => s + Number(x.discount || 0), 0))}</td>
+                <td class="num finance-restricted">${formatMoney(items.reduce((s, x) => s + Number(x.lineTotal || 0), 0))}</td>
+                <td class="num finance-restricted">${formatMoney(items.reduce((s, x) => s + Number(x.grossProfit || 0), 0))}</td>
                 <td><button type="button" class="btn btn-secondary load-sales-day-btn" data-date="${esc(d)}">Open</button></td>
               </tr>
             `;
@@ -1116,24 +1373,15 @@
     document.querySelectorAll("#dailySalesTableBody tr[data-item]").forEach((tr, i) => {
       const base = baseRows[i];
       if (!base) return;
-      const qtyInp = tr.querySelector(".sales-qty-input");
-      const discInp = tr.querySelector(".sales-disc-input");
-      const qty = Math.max(0, Math.min(base.balBefore, Number(qtyInp.value || 0)));
-      const disc = Math.max(0, Number(discInp.value || 0));
-      const balAfter = Math.max(0, base.balBefore - qty);
+      const qty = Math.max(0, Math.min(base.balBefore, Number(tr.querySelector(".sales-qty-input").value || 0)));
+      const disc = Math.max(0, Number(tr.querySelector(".sales-disc-input").value || 0));
       const lineTotal = Math.max(0, qty * base.sellingPrice - disc);
       const profit = Math.max(0, qty * (base.sellingPrice - base.costPrice) - disc);
-
-      tr.querySelector(".sales-bal-after").textContent = String(balAfter);
+      tr.querySelector(".sales-bal-after").textContent = String(Math.max(0, base.balBefore - qty));
       tr.querySelector(".sales-line-total").textContent = formatMoney(lineTotal);
       tr.querySelector(".sales-line-profit").textContent = formatMoney(profit);
-
-      totalUnits += qty;
-      totalDisc += disc;
-      grandTotal += lineTotal;
-      grossProfit += profit;
+      totalUnits += qty; totalDisc += disc; grandTotal += lineTotal; grossProfit += profit;
     });
-
     $("liveTotalUnitsSold").textContent = String(totalUnits);
     $("liveSheetUnitsBadge").textContent = String(totalUnits);
     $("liveSheetGrandTotal").textContent = formatMoney(grandTotal);
@@ -1153,38 +1401,26 @@
       $("dailySalesSearchInput").value = "";
       renderDailySales();
     });
-
     $("submitDailySalesBtn").addEventListener("click", async () => {
       const dateStr = state.activeSalesDate || todayISO();
       const baseRows = buildSalesRowsForDate(dateStr);
       const items = [];
-
       document.querySelectorAll("#dailySalesTableBody tr[data-item]").forEach((tr, i) => {
         const base = baseRows[i];
         if (!base) return;
         const qty = Math.max(0, Math.min(base.balBefore, Number(tr.querySelector(".sales-qty-input").value || 0)));
         const disc = Math.max(0, Number(tr.querySelector(".sales-disc-input").value || 0));
         items.push({
-          itemName: base.itemName,
-          unit: base.unit,
-          sellingPrice: base.sellingPrice,
-          costPrice: base.costPrice,
-          balBefore: base.balBefore,
-          qtySold: qty,
-          balAfter: Math.max(0, base.balBefore - qty),
-          discount: disc,
+          itemName: base.itemName, unit: base.unit, sellingPrice: base.sellingPrice, costPrice: base.costPrice,
+          balBefore: base.balBefore, qtySold: qty, balAfter: Math.max(0, base.balBefore - qty), discount: disc,
           lineTotal: Math.max(0, qty * base.sellingPrice - disc),
           grossProfit: Math.max(0, qty * (base.sellingPrice - base.costPrice) - disc)
         });
       });
-
       state.salesSheets[dateStr] = {
-        date: dateStr,
-        savedAt: nowTimeStr(),
-        savedBy: state.currentUser?.username || state.currentUser?.email || "Staff",
-        items
+        date: dateStr, savedAt: nowTimeStr(),
+        savedBy: state.currentUser?.username || state.currentUser?.email || "Staff", items
       };
-
       await pushPatchToCloud("salesSheets", state.salesSheets);
       showToast("salesToast", `Daily sales saved for ${dateStr}.`);
       renderAll();
@@ -1196,15 +1432,9 @@
   // =========================================================================
   function populateServiceSelects() {
     const catalog = getCatalogItems();
-    const opts =
-      `<option value="">-- Select an item / service --</option>` +
-      catalog
-        .map(
-          (c) =>
-            `<option value="${esc(c.name)}" data-price="${c.sellingPrice}">${esc(c.name)} (${formatMoney(c.sellingPrice)})</option>`
-        )
-        .join("");
-
+    const opts = `<option value="">-- Select an item / service --</option>` + catalog
+      .map((c) => `<option value="${esc(c.name)}" data-price="${c.sellingPrice}">${esc(c.name)} (${formatMoney(c.sellingPrice)})</option>`)
+      .join("");
     $("payServiceSelect").innerHTML = opts;
     $("invServiceSelect").innerHTML = opts;
   }
@@ -1212,21 +1442,10 @@
   function renderSelectedPaymentItems() {
     const tbody = $("selectedPaymentItemsBody");
     tbody.innerHTML = state.selectedPaymentItems.length
-      ? state.selectedPaymentItems
-          .map(
-            (it, idx) => `
-          <tr>
-            <td>${esc(it.name)}</td>
-            <td class="num">${it.qty}</td>
-            <td class="num">${formatMoney(it.unitPrice)}</td>
-            <td class="num">${formatMoney(it.qty * it.unitPrice)}</td>
-            <td><button type="button" class="btn btn-secondary remove-pay-item" data-idx="${idx}">Remove</button></td>
-          </tr>
-        `
-          )
-          .join("")
+      ? state.selectedPaymentItems.map((it, idx) => `
+          <tr><td>${esc(it.name)}</td><td class="num">${it.qty}</td><td class="num">${formatMoney(it.unitPrice)}</td><td class="num">${formatMoney(it.qty * it.unitPrice)}</td><td><button type="button" class="btn btn-secondary remove-pay-item" data-idx="${idx}">Remove</button></td></tr>
+        `).join("")
       : `<tr><td colspan="5" class="muted">No items added yet.</td></tr>`;
-
     tbody.querySelectorAll(".remove-pay-item").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.selectedPaymentItems.splice(Number(btn.dataset.idx), 1);
@@ -1250,25 +1469,11 @@
 
     const dayList = state.payments.filter((p) => p.date === day);
     let dayTotal = 0;
-
     $("paymentsSummaryTableBody").innerHTML = dayList.length
-      ? dayList
-          .map((p) => {
-            dayTotal += Number(p.grandTotal || 0);
-            const itemsSummary = (p.items || []).map((i) => `${i.name} x${i.qty}`).join(", ");
-            return `
-              <tr>
-                <td>${esc(p.date)}</td>
-                <td>${esc(itemsSummary)}</td>
-                <td class="num">${formatMoney(p.discount)}</td>
-                <td class="num finance-restricted">${formatMoney(p.grandTotal)}</td>
-                <td>${esc(p.mode)}</td>
-                <td>${esc(p.status)}</td>
-                <td><button type="button" class="btn btn-secondary open-receipt-btn" data-id="${esc(p.id)}">Receipt</button></td>
-              </tr>
-            `;
-          })
-          .join("")
+      ? dayList.map((p) => {
+          dayTotal += Number(p.grandTotal || 0);
+          return `<tr><td>${esc(p.date)}</td><td>${esc((p.items || []).map((i) => `${i.name} x${i.qty}`).join(", "))}</td><td class="num">${formatMoney(p.discount)}</td><td class="num finance-restricted">${formatMoney(p.grandTotal)}</td><td>${esc(p.mode)}</td><td>${esc(p.status)}</td><td><button type="button" class="btn btn-secondary open-receipt-btn" data-id="${esc(p.id)}">Receipt</button></td></tr>`;
+        }).join("")
       : `<tr><td colspan="7" class="muted">No payments recorded for ${esc(day)}.</td></tr>`;
 
     $("paymentDayCountKpi").textContent = String(dayList.length);
@@ -1282,21 +1487,8 @@
       });
     });
 
-    // Approvals
     $("approvalsTableBody").innerHTML = state.approvals.length
-      ? state.approvals
-          .map(
-            (a) => `
-          <tr>
-            <td>${esc(a.id)}</td>
-            <td>${esc(a.staff)}</td>
-            <td>${esc(a.itemsSummary)}</td>
-            <td class="num finance-restricted">${formatMoney(a.amount)}</td>
-            <td>${esc(a.status)}</td>
-          </tr>
-        `
-          )
-          .join("")
+      ? state.approvals.map((a) => `<tr><td>${esc(a.id)}</td><td>${esc(a.staff)}</td><td>${esc(a.itemsSummary)}</td><td class="num finance-restricted">${formatMoney(a.amount)}</td><td>${esc(a.status)}</td></tr>`).join("")
       : `<tr><td colspan="5" class="muted">No pending approval requests.</td></tr>`;
 
     applyRoleVisibility();
@@ -1305,21 +1497,10 @@
   function renderSelectedInvoiceItems() {
     const tbody = $("selectedInvoiceItemsBody");
     tbody.innerHTML = state.selectedInvoiceItems.length
-      ? state.selectedInvoiceItems
-          .map(
-            (it, idx) => `
-          <tr>
-            <td>${esc(it.name)}</td>
-            <td class="num">${it.qty}</td>
-            <td class="num">${formatMoney(it.unitPrice)}</td>
-            <td class="num">${formatMoney(it.qty * it.unitPrice)}</td>
-            <td><button type="button" class="btn btn-secondary remove-inv-item" data-idx="${idx}">Remove</button></td>
-          </tr>
-        `
-          )
-          .join("")
+      ? state.selectedInvoiceItems.map((it, idx) => `
+          <tr><td>${esc(it.name)}</td><td class="num">${it.qty}</td><td class="num">${formatMoney(it.unitPrice)}</td><td class="num">${formatMoney(it.qty * it.unitPrice)}</td><td><button type="button" class="btn btn-secondary remove-inv-item" data-idx="${idx}">Remove</button></td></tr>
+        `).join("")
       : `<tr><td colspan="5" class="muted">No invoice line items added.</td></tr>`;
-
     tbody.querySelectorAll(".remove-inv-item").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.selectedInvoiceItems.splice(Number(btn.dataset.idx), 1);
@@ -1332,31 +1513,16 @@
   function recalcInvoiceTotals() {
     const sub = state.selectedInvoiceItems.reduce((s, it) => s + it.qty * it.unitPrice, 0);
     const disc = Math.max(0, Number($("invDiscount").value || 0));
-    const total = Math.max(0, sub - disc);
     $("invoiceDraftSubtotalLabel").textContent = formatMoney(sub);
     $("invoiceDraftDiscountLabel").textContent = formatMoney(disc);
-    $("invoiceDraftTotalLabel").textContent = formatMoney(total);
+    $("invoiceDraftTotalLabel").textContent = formatMoney(Math.max(0, sub - disc));
   }
 
   function renderInvoices() {
     $("invoicesHistoryTableBody").innerHTML = state.invoices.length
-      ? state.invoices
-          .map(
-            (inv) => `
-          <tr>
-            <td>${esc(inv.invoiceNo)}</td>
-            <td>${esc(inv.date)}</td>
-            <td>${esc(inv.dueDate)}</td>
-            <td>${esc((inv.items || []).map((i) => `${i.name} x${i.qty}`).join(", "))}</td>
-            <td class="num">${formatMoney(inv.subtotal)}</td>
-            <td class="num">${formatMoney(inv.discount)}</td>
-            <td class="num">${formatMoney(inv.total)}</td>
-            <td>${esc(inv.issuedBy)}</td>
-            <td><button type="button" class="btn btn-secondary open-inv-btn" data-no="${esc(inv.invoiceNo)}">Open</button></td>
-          </tr>
-        `
-          )
-          .join("")
+      ? state.invoices.map((inv) => `
+          <tr><td>${esc(inv.invoiceNo)}</td><td>${esc(inv.date)}</td><td>${esc(inv.dueDate)}</td><td>${esc((inv.items || []).map((i) => `${i.name} x${i.qty}`).join(", "))}</td><td class="num">${formatMoney(inv.subtotal)}</td><td class="num">${formatMoney(inv.discount)}</td><td class="num">${formatMoney(inv.total)}</td><td>${esc(inv.issuedBy)}</td><td><button type="button" class="btn btn-secondary open-inv-btn" data-no="${esc(inv.invoiceNo)}">Open</button></td></tr>
+        `).join("")
       : `<tr><td colspan="9" class="muted">No invoices generated yet.</td></tr>`;
 
     document.querySelectorAll(".open-inv-btn").forEach((btn) => {
@@ -1405,19 +1571,12 @@
       const subtotal = state.selectedPaymentItems.reduce((s, i) => s + i.qty * i.unitPrice, 0);
       const discount = Math.max(0, Number($("payDiscount").value || 0));
       const grandTotal = Math.max(0, subtotal - discount);
-
       state.pendingPaymentDraft = {
-        id: "RCT-" + Date.now(),
-        date: $("payDate").value || todayISO(),
-        mode: $("payMode").value,
-        status: $("payStatus").value,
-        items: [...state.selectedPaymentItems],
-        subtotal,
-        discount,
-        grandTotal,
+        id: "RCT-" + Date.now(), date: $("payDate").value || todayISO(),
+        mode: $("payMode").value, status: $("payStatus").value,
+        items: [...state.selectedPaymentItems], subtotal, discount, grandTotal,
         recordedBy: state.currentUser?.username || state.currentUser?.email || "Staff"
       };
-
       $("paymentConfirmSummaryBox").innerHTML = `
         <p><strong>Date:</strong> ${esc(state.pendingPaymentDraft.date)}</p>
         <p><strong>Mode:</strong> ${esc(state.pendingPaymentDraft.mode)} (${esc(state.pendingPaymentDraft.status)})</p>
@@ -1436,20 +1595,15 @@
       if (!state.pendingPaymentDraft) return;
       const rec = state.pendingPaymentDraft;
       state.payments.unshift(rec);
-
       if (rec.status === "Pending") {
         state.approvals.unshift({
-          id: "APR-" + Date.now(),
-          staff: rec.recordedBy,
+          id: "APR-" + Date.now(), staff: rec.recordedBy,
           itemsSummary: rec.items.map((i) => `${i.name} x${i.qty}`).join(", "),
-          amount: rec.grandTotal,
-          status: "Sent to " + (state.org.orgEmail || DEFAULT_ORG_EMAIL)
+          amount: rec.grandTotal, status: "Sent to " + (state.org.orgEmail || DEFAULT_ORG_EMAIL)
         });
       }
-
       await pushPatchToCloud("payments", state.payments);
       await pushPatchToCloud("approvals", state.approvals);
-
       state.selectedPaymentItems = [];
       state.pendingPaymentDraft = null;
       $("paymentConfirmModal").classList.add("hidden");
@@ -1465,7 +1619,6 @@
       renderPayments();
     });
 
-    // Commercial Invoice
     $("invServiceSelect").addEventListener("change", (e) => {
       const opt = e.target.selectedOptions[0];
       if (opt && opt.dataset.price) $("invItemUnitPriceInput").value = opt.dataset.price;
@@ -1489,18 +1642,11 @@
       }
       const subtotal = state.selectedInvoiceItems.reduce((s, i) => s + i.qty * i.unitPrice, 0);
       const discount = Math.max(0, Number($("invDiscount").value || 0));
-      const total = Math.max(0, subtotal - discount);
-
       const inv = {
         invoiceNo: "INV-" + String(state.invoices.length + 1001),
-        date: $("invDate").value || todayISO(),
-        dueDate: $("invDueDate").value || todayISO(),
-        contact: $("invContact").value.trim(),
-        notes: $("invNotes").value.trim(),
-        items: [...state.selectedInvoiceItems],
-        subtotal,
-        discount,
-        total,
+        date: $("invDate").value || todayISO(), dueDate: $("invDueDate").value || todayISO(),
+        contact: $("invContact").value.trim(), notes: $("invNotes").value.trim(),
+        items: [...state.selectedInvoiceItems], subtotal, discount, total: Math.max(0, subtotal - discount),
         issuedBy: state.currentUser?.username || state.currentUser?.email || "Staff"
       };
       state.invoices.unshift(inv);
@@ -1520,24 +1666,11 @@
   function renderExpenses() {
     let total = 0;
     $("expensesTableBody").innerHTML = state.expenses.length
-      ? state.expenses
-          .map((x) => {
-            total += Number(x.amount || 0);
-            return `
-              <tr>
-                <td>${esc(x.date)}</td>
-                <td>${esc(x.category)}</td>
-                <td>${esc(x.description)}</td>
-                <td>${esc(x.paymentMethod)}</td>
-                <td>${esc(x.reference || "—")}</td>
-                <td class="num finance-restricted">${formatMoney(x.amount)}</td>
-                <td>${esc(x.recordedBy || "—")}</td>
-              </tr>
-            `;
-          })
-          .join("")
+      ? state.expenses.map((x) => {
+          total += Number(x.amount || 0);
+          return `<tr><td>${esc(x.date)}</td><td>${esc(x.category)}</td><td>${esc(x.description)}</td><td>${esc(x.paymentMethod)}</td><td>${esc(x.reference || "—")}</td><td class="num finance-restricted">${formatMoney(x.amount)}</td><td>${esc(x.recordedBy || "—")}</td></tr>`;
+        }).join("")
       : `<tr><td colspan="7" class="muted">No expenses recorded yet.</td></tr>`;
-
     $("expensesTabTotal").textContent = formatMoney(total);
     applyRoleVisibility();
   }
@@ -1545,17 +1678,13 @@
   function initExpenseListeners() {
     $("expenseForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const exp = {
-        id: "EXP-" + Date.now(),
-        date: $("expDate").value || todayISO(),
-        category: $("expCategory").value,
-        amount: Number($("expAmount").value || 0),
-        paymentMethod: $("expPaymentMethod").value,
-        description: $("expDescription").value.trim(),
+      state.expenses.unshift({
+        id: "EXP-" + Date.now(), date: $("expDate").value || todayISO(),
+        category: $("expCategory").value, amount: Number($("expAmount").value || 0),
+        paymentMethod: $("expPaymentMethod").value, description: $("expDescription").value.trim(),
         reference: $("expReference").value.trim(),
         recordedBy: state.currentUser?.username || state.currentUser?.email || "Staff"
-      };
-      state.expenses.unshift(exp);
+      });
       await pushPatchToCloud("expenses", state.expenses);
       e.target.reset();
       $("expDate").value = todayISO();
@@ -1569,35 +1698,14 @@
   // =========================================================================
   function renderCredits() {
     let totalPaid = 0, totalBalance = 0;
-
     $("creditSummaryTableBody").innerHTML = state.credits.length
-      ? state.credits
-          .map((c, idx) => {
-            const totalOrder = Number(c.totalOrder || 0);
-            const paid = Number(c.amountPaid || 0);
-            const bal = Math.max(0, totalOrder - paid);
-            totalPaid += paid;
-            totalBalance += bal;
-            return `
-              <tr>
-                <td>${esc(c.customer)}</td>
-                <td>${esc(c.type)}</td>
-                <td>${esc(c.channel)}</td>
-                <td class="num finance-restricted">${formatMoney(totalOrder)}</td>
-                <td class="num finance-restricted">${formatMoney(paid)}</td>
-                <td class="num finance-restricted">${formatMoney(bal)}</td>
-                <td>${esc(c.notes || "—")}</td>
-                <td>
-                  ${
-                    bal > 0
-                      ? `<button type="button" class="btn btn-secondary settle-credit-btn" data-idx="${idx}">Record Pay</button>`
-                      : `<span class="role-pill">Settled</span>`
-                  }
-                </td>
-              </tr>
-            `;
-          })
-          .join("")
+      ? state.credits.map((c, idx) => {
+          const totalOrder = Number(c.totalOrder || 0);
+          const paid = Number(c.amountPaid || 0);
+          const bal = Math.max(0, totalOrder - paid);
+          totalPaid += paid; totalBalance += bal;
+          return `<tr><td>${esc(c.customer)}</td><td>${esc(c.type)}</td><td>${esc(c.channel)}</td><td class="num finance-restricted">${formatMoney(totalOrder)}</td><td class="num finance-restricted">${formatMoney(paid)}</td><td class="num finance-restricted">${formatMoney(bal)}</td><td>${esc(c.notes || "—")}</td><td>${bal > 0 ? `<button type="button" class="btn btn-secondary settle-credit-btn" data-idx="${idx}">Record Pay</button>` : `<span class="role-pill">Settled</span>`}</td></tr>`;
+        }).join("")
       : `<tr><td colspan="8" class="muted">No credit or part payment records.</td></tr>`;
 
     $("creditTotalPaidKpi").textContent = formatMoney(totalPaid);
@@ -1605,36 +1713,28 @@
 
     document.querySelectorAll(".settle-credit-btn").forEach((btn) => {
       btn.addEventListener("click", async () => {
-        const idx = Number(btn.dataset.idx);
-        const item = state.credits[idx];
+        const item = state.credits[Number(btn.dataset.idx)];
         if (!item) return;
         const bal = Math.max(0, Number(item.totalOrder || 0) - Number(item.amountPaid || 0));
         const input = prompt(`Enter payment received for ${item.customer} (Balance: ${formatMoney(bal)}):`, String(bal));
         if (input === null) return;
-        const addAmt = Math.max(0, Math.min(bal, Number(input || 0)));
-        item.amountPaid = Number(item.amountPaid || 0) + addAmt;
+        item.amountPaid = Number(item.amountPaid || 0) + Math.max(0, Math.min(bal, Number(input || 0)));
         await pushPatchToCloud("credits", state.credits);
         renderCredits();
       });
     });
-
     applyRoleVisibility();
   }
 
   function initCreditListeners() {
     $("creditEntryForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const entry = {
-        id: "CRD-" + Date.now(),
-        date: $("credDate").value || todayISO(),
-        customer: $("credCustomer").value.trim(),
-        channel: $("credChannel").value,
-        type: $("credType").value,
-        totalOrder: Number($("credTotalOrder").value || 0),
-        amountPaid: Number($("credAmountPaid").value || 0),
-        notes: $("credNotes").value.trim()
-      };
-      state.credits.unshift(entry);
+      state.credits.unshift({
+        id: "CRD-" + Date.now(), date: $("credDate").value || todayISO(),
+        customer: $("credCustomer").value.trim(), channel: $("credChannel").value,
+        type: $("credType").value, totalOrder: Number($("credTotalOrder").value || 0),
+        amountPaid: Number($("credAmountPaid").value || 0), notes: $("credNotes").value.trim()
+      });
       await pushPatchToCloud("credits", state.credits);
       e.target.reset();
       $("credDate").value = todayISO();
@@ -1652,21 +1752,9 @@
 
     const showRemove = isSuperAdmin();
     $("teamTableBody").innerHTML = state.team.length
-      ? state.team
-          .map(
-            (m, i) => `
-          <tr>
-            <td>${esc(m.name)}</td>
-            <td>${esc(m.email)}</td>
-            <td>${(m.roles || []).map((r) => `<span class="role-pill">${esc(r)}</span>`).join(" ")}</td>
-            <td>${esc(m.status || "Pending Activation")}</td>
-            <td class="super-admin-col ${showRemove ? "" : "hidden"}">
-              <button type="button" class="btn btn-secondary remove-member-btn" data-idx="${i}">Remove</button>
-            </td>
-          </tr>
-        `
-          )
-          .join("")
+      ? state.team.map((m, i) => `
+          <tr><td>${esc(m.name)}</td><td>${esc(m.email)}</td><td>${(m.roles || []).map((r) => `<span class="role-pill">${esc(r)}</span>`).join(" ")}</td><td>${esc(m.status || "Pending Activation")}</td><td class="super-admin-col ${showRemove ? "" : "hidden"}"><button type="button" class="btn btn-secondary remove-member-btn" data-idx="${i}">Remove</button></td></tr>
+        `).join("")
       : `<tr><td colspan="5" class="muted">No staff assigned yet.</td></tr>`;
 
     document.querySelectorAll(".remove-member-btn").forEach((btn) => {
@@ -1678,32 +1766,12 @@
     });
 
     $("devicesTableBody").innerHTML = state.devices.length
-      ? state.devices
-          .map(
-            (d) => `
-          <tr>
-            <td>${esc(d.device || "Browser")}</td>
-            <td>${esc(d.platform || "Web")}</td>
-            <td>${esc(d.lastSeen || todayISO())}</td>
-          </tr>
-        `
-          )
-          .join("")
+      ? state.devices.map((d) => `<tr><td>${esc(d.device || "Browser")}</td><td>${esc(d.platform || "Web")}</td><td>${esc(d.lastSeen || todayISO())}</td></tr>`).join("")
       : `<tr><td colspan="3" class="muted">Current device will appear after cloud sync.</td></tr>`;
 
     const catalog = getCatalogItems();
     $("servicesTableBody").innerHTML = catalog.length
-      ? catalog
-          .map(
-            (c) => `
-          <tr>
-            <td>${esc(c.name)}</td>
-            <td class="num">${formatMoney(c.sellingPrice)}</td>
-            <td>${esc(c.source)}</td>
-          </tr>
-        `
-          )
-          .join("")
+      ? catalog.map((c) => `<tr><td>${esc(c.name)}</td><td class="num">${formatMoney(c.sellingPrice)}</td><td>${esc(c.source)}</td></tr>`).join("")
       : `<tr><td colspan="3" class="muted">No services or items yet.</td></tr>`;
 
     applyRoleVisibility();
@@ -1724,7 +1792,6 @@
       };
       reader.readAsDataURL(file);
     });
-
     $("clearCustomLogoBtn").addEventListener("click", async () => {
       state.org.logoDataUrl = "";
       state.org.themeColor = "#1d5bbf";
@@ -1733,7 +1800,6 @@
       applyBrandingTheme();
       await pushPatchToCloud("org", state.org);
     });
-
     $("orgSettingsForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       state.org.orgName = $("orgNameInput").value.trim() || DEFAULT_ORG_NAME;
@@ -1742,25 +1808,16 @@
       await pushPatchToCloud("org", state.org);
       showToast("orgToast", "Organization settings saved.");
     });
-
     $("teamMemberForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const roles = Array.from(document.querySelectorAll('input[name="memberRoles"]:checked')).map(
-        (cb) => cb.value
-      );
+      const roles = Array.from(document.querySelectorAll('input[name="memberRoles"]:checked')).map((cb) => cb.value);
       if (!roles.length) roles.push("Salesman");
-      state.team.push({
-        name: $("memberName").value.trim(),
-        email: $("memberEmail").value.trim(),
-        roles,
-        status: "Pending Activation"
-      });
+      state.team.push({ name: $("memberName").value.trim(), email: $("memberEmail").value.trim(), roles, status: "Pending Activation" });
       await pushPatchToCloud("team", state.team);
       e.target.reset();
       showToast("teamToast", "Staff member assigned.");
       renderTeamAndSettings();
     });
-
     $("addCustomServiceForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const name = $("customServiceName").value.trim();
@@ -1776,7 +1833,7 @@
   }
 
   // =========================================================================
-  // PRINT MODALS (RECEIPT, INVOICE, REPORT PDF) & EXCEL EXPORT
+  // PRINT MODALS & CSV EXPORT
   // =========================================================================
   function openReceiptModal(rec) {
     state.lastReceiptData = rec;
@@ -1788,16 +1845,8 @@
     const rec = state.lastReceiptData;
     if (!rec) return;
     const fmt = $("receiptPaperFormatSelect").value;
-    const logoHtml = state.org.logoDataUrl
-      ? `<img src="${esc(state.org.logoDataUrl)}" alt="Logo" style="max-height:48px;margin:0 auto 6px;display:block;" />`
-      : "";
-    const rowsHtml = (rec.items || [])
-      .map(
-        (i) =>
-          `<tr><td>${esc(i.name)}</td><td class="num">${i.qty}</td><td class="num">${formatMoney(i.unitPrice)}</td><td class="num">${formatMoney(i.qty * i.unitPrice)}</td></tr>`
-      )
-      .join("");
-
+    const logoHtml = state.org.logoDataUrl ? `<img src="${esc(state.org.logoDataUrl)}" alt="Logo" style="max-height:48px;margin:0 auto 6px;display:block;" />` : "";
+    const rowsHtml = (rec.items || []).map((i) => `<tr><td>${esc(i.name)}</td><td class="num">${i.qty}</td><td class="num">${formatMoney(i.unitPrice)}</td><td class="num">${formatMoney(i.qty * i.unitPrice)}</td></tr>`).join("");
     $("receiptSheetContainer").innerHTML = `
       <div class="receipt-sheet ${fmt === "a4" ? "receipt-a4" : "receipt-thermal"}">
         ${logoHtml}
@@ -1805,10 +1854,7 @@
         <p style="text-align:center;margin:2px 0 10px;font-size:0.85rem;">${esc(state.org.orgEmail)}</p>
         <p><strong>Receipt:</strong> ${esc(rec.id)} | <strong>Date:</strong> ${esc(rec.date)}</p>
         <p><strong>Mode:</strong> ${esc(rec.mode)} | <strong>Status:</strong> ${esc(rec.status)}</p>
-        <table style="width:100%;border-collapse:collapse;margin:10px 0;">
-          <thead><tr><th style="text-align:left;">Item</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Total</th></tr></thead>
-          <tbody>${rowsHtml}</tbody>
-        </table>
+        <table style="width:100%;border-collapse:collapse;margin:10px 0;"><thead><tr><th style="text-align:left;">Item</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Total</th></tr></thead><tbody>${rowsHtml}</tbody></table>
         <p><strong>Discount:</strong> ${formatMoney(rec.discount)}</p>
         <p style="font-size:1.05rem;"><strong>Grand Total:</strong> ${formatMoney(rec.grandTotal)}</p>
       </div>
@@ -1817,30 +1863,15 @@
 
   function openInvoiceModal(inv) {
     state.lastInvoiceData = inv;
-    const logoHtml = state.org.logoDataUrl
-      ? `<img src="${esc(state.org.logoDataUrl)}" alt="Logo" style="max-height:56px;" />`
-      : "";
-    const rowsHtml = (inv.items || [])
-      .map(
-        (i) =>
-          `<tr><td>${esc(i.name)}</td><td class="num">${i.qty}</td><td class="num">${formatMoney(i.unitPrice)}</td><td class="num">${formatMoney(i.qty * i.unitPrice)}</td></tr>`
-      )
-      .join("");
-
+    const logoHtml = state.org.logoDataUrl ? `<img src="${esc(state.org.logoDataUrl)}" alt="Logo" style="max-height:56px;" />` : "";
+    const rowsHtml = (inv.items || []).map((i) => `<tr><td>${esc(i.name)}</td><td class="num">${i.qty}</td><td class="num">${formatMoney(i.unitPrice)}</td><td class="num">${formatMoney(i.qty * i.unitPrice)}</td></tr>`).join("");
     $("invoiceSheetContainer").innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid ${esc(state.org.themeColor)};padding-bottom:12px;">
         <div>${logoHtml}<h2 style="margin:4px 0;">${esc(state.org.orgName)}</h2><div>${esc(state.org.orgEmail)}</div></div>
         <div style="text-align:right;"><h2 style="margin:0;color:${esc(state.org.themeColor)};">COMMERCIAL INVOICE</h2><div><strong>${esc(inv.invoiceNo)}</strong></div><div>Date: ${esc(inv.date)}</div><div>Due: ${esc(inv.dueDate)}</div></div>
       </div>
-      <table style="width:100%;border-collapse:collapse;margin:16px 0;">
-        <thead><tr><th style="text-align:left;">Description</th><th class="num">Qty</th><th class="num">Unit Price</th><th class="num">Amount</th></tr></thead>
-        <tbody>${rowsHtml}</tbody>
-      </table>
-      <div style="text-align:right;">
-        <p>Subtotal: <strong>${formatMoney(inv.subtotal)}</strong></p>
-        <p>Discount: <strong>${formatMoney(inv.discount)}</strong></p>
-        <p style="font-size:1.2rem;color:${esc(state.org.themeColor)};">Total: <strong>${formatMoney(inv.total)}</strong></p>
-      </div>
+      <table style="width:100%;border-collapse:collapse;margin:16px 0;"><thead><tr><th style="text-align:left;">Description</th><th class="num">Qty</th><th class="num">Unit Price</th><th class="num">Amount</th></tr></thead><tbody>${rowsHtml}</tbody></table>
+      <div style="text-align:right;"><p>Subtotal: <strong>${formatMoney(inv.subtotal)}</strong></p><p>Discount: <strong>${formatMoney(inv.discount)}</strong></p><p style="font-size:1.2rem;color:${esc(state.org.themeColor)};">Total: <strong>${formatMoney(inv.total)}</strong></p></div>
       <p style="margin-top:16px;font-size:0.9rem;">${esc(inv.notes || "")}</p>
     `;
     $("invoicePrintModal").classList.remove("hidden");
@@ -1850,24 +1881,16 @@
     state.lastReportTitle = title;
     state.lastReportHtml = htmlBody;
     $("reportPrintTitleLabel").textContent = title;
-    $("reportSheetContainer").innerHTML = `
-      <h2 style="color:${esc(state.org.themeColor)};margin-top:0;">${esc(state.org.orgName)} — ${esc(title)}</h2>
-      <p class="muted">Generated ${esc(todayISO())}</p>
-      ${htmlBody}
-    `;
+    $("reportSheetContainer").innerHTML = `<h2 style="color:${esc(state.org.themeColor)};margin-top:0;">${esc(state.org.orgName)} — ${esc(title)}</h2><p class="muted">Generated ${esc(todayISO())}</p>${htmlBody}`;
     $("reportPrintModal").classList.remove("hidden");
   }
 
   function downloadCsv(filename, headers, rows) {
-    const csv = [headers, ...rows]
-      .map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(","))
-      .join("\n");
+    const csv = [headers, ...rows].map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    a.click();
+    a.href = url; a.download = filename; a.click();
     URL.revokeObjectURL(url);
   }
 
@@ -1875,39 +1898,29 @@
     $("receiptPaperFormatSelect").addEventListener("change", renderReceiptSheet);
     $("printReceiptNowBtn").addEventListener("click", () => window.print());
     $("closeReceiptModalBtn").addEventListener("click", () => $("receiptPrintModal").classList.add("hidden"));
-
     $("printInvoiceNowBtn").addEventListener("click", () => window.print());
     $("closeInvoiceModalBtn").addEventListener("click", () => $("invoicePrintModal").classList.add("hidden"));
-
     $("printReportNowBtn").addEventListener("click", () => window.print());
     $("closeReportModalBtn").addEventListener("click", () => $("reportPrintModal").classList.add("hidden"));
 
     $("downloadFinancialExcelBtn").addEventListener("click", () => {
-      const rows = Array.from(document.querySelectorAll("#annualMonthlyTableBody tr")).map((tr) =>
-        Array.from(tr.children).map((td) => td.textContent.trim())
-      );
+      const rows = Array.from(document.querySelectorAll("#annualMonthlyTableBody tr")).map((tr) => Array.from(tr.children).map((td) => td.textContent.trim()));
       downloadCsv(`ledger-${state.activeLedgerYear}.csv`, ["Month", "Items Sold", "Amount Made", "Expenses", "Net Profit", "Top Item"], rows);
     });
-    $("downloadFinancialPdfBtn").addEventListener("click", () => {
-      openReportModal(`Financial Ledger ${state.activeLedgerYear}`, $("annualMonthlyTableBody").parentElement.outerHTML);
-    });
+    $("downloadFinancialPdfBtn").addEventListener("click", () => openReportModal(`Financial Ledger ${state.activeLedgerYear}`, $("annualMonthlyTableBody").parentElement.outerHTML));
 
     $("downloadPurchasesExcelBtn").addEventListener("click", () => {
       const rows = getFilteredPurchases().map((p) => [p.date, p.supplier, p.itemName, p.unitType, p.qty, p.unitCost, p.sellingPrice]);
       downloadCsv("purchases.csv", ["Date", "Supplier", "Item", "Unit", "Qty", "Cost", "Selling"], rows);
     });
-    $("downloadPurchasesPdfBtn").addEventListener("click", () => {
-      openReportModal("Purchase Records", $("purchaseTableBody").parentElement.outerHTML);
-    });
+    $("downloadPurchasesPdfBtn").addEventListener("click", () => openReportModal("Purchase Records", $("purchaseTableBody").parentElement.outerHTML));
 
     $("downloadSalesExcelBtn").addEventListener("click", () => {
       const d = state.activeSalesDate || todayISO();
       const rows = buildSalesRowsForDate(d).map((r) => [r.itemName, r.sellingPrice, r.balBefore, r.qtySold, r.balAfter, r.discount, r.lineTotal]);
       downloadCsv(`sales-${d}.csv`, ["Item", "Price", "Bal B/F", "Qty Sold", "Bal After", "Discount", "Line Total"], rows);
     });
-    $("downloadSalesPdfBtn").addEventListener("click", () => {
-      openReportModal(`Daily Sales ${state.activeSalesDate}`, $("dailySalesTableBody").parentElement.outerHTML);
-    });
+    $("downloadSalesPdfBtn").addEventListener("click", () => openReportModal(`Daily Sales ${state.activeSalesDate}`, $("dailySalesTableBody").parentElement.outerHTML));
 
     $("downloadAllSalesHistoryExcelBtn").addEventListener("click", () => {
       const rows = [];
@@ -1916,9 +1929,7 @@
       }
       downloadCsv("sales-history.csv", ["Date", "Item", "Qty Sold", "Discount", "Revenue", "Profit"], rows);
     });
-    $("downloadAllSalesHistoryPdfBtn").addEventListener("click", () => {
-      openReportModal("Sales History", $("salesHistoryTableBody").parentElement.outerHTML);
-    });
+    $("downloadAllSalesHistoryPdfBtn").addEventListener("click", () => openReportModal("Sales History", $("salesHistoryTableBody").parentElement.outerHTML));
   }
 
   // =========================================================================
@@ -1963,14 +1974,9 @@
       state.activeLedgerYear = e.target.value;
       renderDashboard();
     });
-    $("topSellingPeriodSelect").addEventListener("change", () =>
-      renderTopItems("topSellingPeriodSelect", "topSellingTableBody", "qty")
-    );
-    $("topRevenuePeriodSelect").addEventListener("change", () =>
-      renderTopItems("topRevenuePeriodSelect", "topRevenueTableBody", "revenue")
-    );
+    $("topSellingPeriodSelect").addEventListener("change", () => renderTopItems("topSellingPeriodSelect", "topSellingTableBody", "qty"));
+    $("topRevenuePeriodSelect").addEventListener("change", () => renderTopItems("topRevenuePeriodSelect", "topRevenueTableBody", "revenue"));
 
-    // Restore session if present
     try {
       const saved = localStorage.getItem(SESSION_STORAGE_KEY);
       if (saved) {
