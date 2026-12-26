@@ -327,11 +327,13 @@
         service_id: EMAILJS_CONFIG.serviceId,
         template_id: EMAILJS_CONFIG.verificationTemplateId,
         user_id: EMAILJS_CONFIG.publicKey,
-        template_params: {
-          to_email: toEmail,
-          code,
-          purpose,
-          org_name: orgName || state.org.orgName || DEFAULT_ORG_NAME
+       template_params: {
+  to_email: toEmail,          // shown inside your email body as the registrant's email
+  applicant_email: toEmail,   // optional alias if you prefer that variable name
+  code,
+  purpose,
+  org_name: orgName || DEFAULT_ORG_NAME
+
         }
       })
     });
