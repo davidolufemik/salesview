@@ -374,7 +374,27 @@
     return roles.includes("Super Admin") && getEffectiveRole() === "Super Admin";
   }
 
+  function isTabAllowedForRole(tab, role) {
+    if (role === "Super Admin") return true;
+    const t = String(tab || "").toLowerCase();
+    if (role === "Accountant") {
+      return !["settings", "team", "team-settings"].includes(t);
+    }
+    // Salesman: only daily sheet, payment & receipts, expenses, credit & part payment
+    return [
+      "sales",
+      "daily-sales",
+      "payments",
+      "payment",
+      "expenses",
+      "expense",
+      "credits",
+      "credit"
+    ].includes(t);
+  }
+
   function applyRoleVisibility() {
+    const role = getEffectiveRole();
     const showFinance = canViewFinance();
     document.querySelectorAll(".finance-restricted").forEach((el) => {
       el.classList.toggle("hidden", !showFinance);
@@ -389,6 +409,25 @@
     if (switcherBox) {
       const hasSuper = (state.currentUser?.roles || []).includes("Super Admin");
       switcherBox.classList.toggle("hidden", !hasSuper);
+    }
+
+    // Show/hide navigation tabs strictly by role
+    let firstAllowedBtn = null;
+    let activeBtnIsAllowed = false;
+    document.querySelectorAll(".nav-btn").forEach((btn) => {
+      const allowed = isTabAllowedForRole(btn.dataset.tab, role);
+      btn.classList.toggle("hidden", !allowed);
+      if (allowed && !firstAllowedBtn) firstAllowedBtn = btn;
+      if (allowed && btn.classList.contains("active")) activeBtnIsAllowed = true;
+    });
+
+    // If current tab is hidden for this role, switch to the first allowed tab
+    if (!activeBtnIsAllowed && firstAllowedBtn) {
+      const tab = firstAllowedBtn.dataset.tab;
+      document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b === firstAllowedBtn));
+      document.querySelectorAll(".tab-panel").forEach((p) => {
+        p.classList.toggle("active", p.id === `tab-${tab}`);
+      });
     }
   }
 
@@ -924,6 +963,7 @@
     document.querySelectorAll(".nav-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         const tab = btn.dataset.tab;
+        if (!isTabAllowedForRole(tab, getEffectiveRole())) return;
         document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b === btn));
         document.querySelectorAll(".tab-panel").forEach((p) => {
           p.classList.toggle("active", p.id === `tab-${tab}`);
