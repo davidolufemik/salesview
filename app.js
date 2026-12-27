@@ -7,6 +7,7 @@
   const API_BASE = "https://salesview-api.davidolufemik.workers.dev";
   const DEFAULT_ORG_EMAIL = "salesview31@gmail.com";
   const DEFAULT_ORG_NAME = "Salesview";
+  const OWNER_ALERT_EMAIL = DEFAULT_ORG_EMAIL;
 
   const EMAILJS_CONFIG = {
     publicKey: "SuO--k8QzvcLgu_Yj",
@@ -307,67 +308,46 @@
   // =========================================================================
   // EMAILJS VERIFICATION & RESET SENDER
   // =========================================================================
-  const OWNER_ALERT_EMAIL = DEFAULT_ORG_EMAIL; // or your exact monitoring email
+  async function sendVerificationEmail(toEmail, code, purpose = "verification", orgName = "") {
+    if (
+      !EMAILJS_CONFIG.publicKey ||
+      !EMAILJS_CONFIG.serviceId ||
+      !EMAILJS_CONFIG.verificationTemplateId ||
+      EMAILJS_CONFIG.publicKey.startsWith("YOUR_") ||
+      EMAILJS_CONFIG.serviceId.startsWith("YOUR_") ||
+      EMAILJS_CONFIG.verificationTemplateId.startsWith("YOUR_")
+    ) {
+      console.info(`[EmailJS Dev Fallback] ${purpose} code for ${toEmail}: ${code}`);
+      return { devFallback: true };
+    }
 
-async function sendVerificationEmail(toEmail, code, purpose = "verification", orgName = "") {
-  if (
-    !EMAILJS_CONFIG.publicKey ||
-    !EMAILJS_CONFIG.serviceId ||
-    !EMAILJS_CONFIG.verificationTemplateId ||
-    EMAILJS_CONFIG.publicKey.startsWith("YOUR_") ||
-    EMAILJS_CONFIG.serviceId.startsWith("YOUR_") ||
-    EMAILJS_CONFIG.verificationTemplateId.startsWith("YOUR_")
-  ) {
-    console.info(`[EmailJS Dev Fallback] ${purpose} code for ${toEmail}: ${code}`);
-    return { devFallback: true };
-  }
+    try {
+      const res = await fetch("https://api.emailjs.com/api/v1.0/email/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          service_id: EMAILJS_CONFIG.serviceId,
+          template_id: EMAILJS_CONFIG.verificationTemplateId,
+          user_id: EMAILJS_CONFIG.publicKey,
+          template_params: {
+            to_email: OWNER_ALERT_EMAIL,
+            applicant_email: toEmail,
+            code,
+            purpose,
+            org_name: orgName || DEFAULT_ORG_NAME
+          }
+        })
+      });
 
-  const res = await fetch("https://api.emailjs.com/api/v1.0/email/send", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      service_id: EMAILJS_CONFIG.serviceId,
-      template_id: EMAILJS_CONFIG.verificationTemplateId,
-      user_id: EMAILJS_CONFIG.publicKey,
-      template_params: {
-        to_email: OWNER_ALERT_EMAIL,
-        applicant_email: toEmail,
-        code,
-        purpose,
-        org_name: orgName || DEFAULT_ORG_NAME
+      if (!res.ok) {
+        const text = await res.text().catch(() => "");
+        throw new Error(text || `EmailJS failed (${res.status})`);
       }
-    })
-  });
-
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(text || `EmailJS failed (${res.status})`);
-  }
-  return { sent: true };
-}
+      return { sent: true };
+    } catch (err) {
+      console.warn("EmailJS send error:", err);
+      throw err;
     }
-
-    const res = await fetch("https://api.emailjs.com/api/v1.0/email/send", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        service_id: EMAILJS_CONFIG.serviceId,
-        template_id: EMAILJS_CONFIG.verificationTemplateId,
-        user_id: EMAILJS_CONFIG.publicKey,
-       template_params: {
-  to_email: toEmail,          // shown inside your email body as the registrant's email
-  applicant_email: toEmail,   // optional alias if you prefer that variable name
-  code,
-  purpose,
-  org_name: orgName || DEFAULT_ORG_NAME
-
-        }
-      })
-    });
-    if (!res.ok) {
-      throw new Error("Failed to send verification email via EmailJS.");
-    }
-    return { ok: true };
   }
 
   // =========================================================================
@@ -756,7 +736,7 @@ async function sendVerificationEmail(toEmail, code, purpose = "verification", or
         $("signUpVerifyForm").classList.remove("hidden");
         $("signUpVerifyNotice").textContent = sent.devFallback
           ? `Dev/Offline mode: Enter verification code ${code} (also logged in console).`
-          : `A 6-digit code was sent to ${payload.adminEmail}.`;
+          : `A 6-digit verification code has been sent to the administrator (${OWNER_ALERT_EMAIL}).`;
       } catch (err) {
         setBannerMessage("regError", err.message);
       } finally {
@@ -768,15 +748,20 @@ async function sendVerificationEmail(toEmail, code, purpose = "verification", or
       if (!state.pendingSignUpData) return;
       const code = String(Math.floor(100000 + Math.random() * 900000));
       state.pendingSignUpData.code = code;
-      const sent = await sendVerificationEmail(
-        state.pendingSignUpData.adminEmail,
-        code,
-        "signup",
-        state.pendingSignUpData.orgName
-      );
-      $("signUpVerifyNotice").textContent = sent.devFallback
-        ? `Dev/Offline mode: New code is ${code}.`
-        : `Resent verification code to ${state.pendingSignUpData.adminEmail}.`;
+      setBannerMessage("signUpVerifyError", "");
+      try {
+        const sent = await sendVerificationEmail(
+          state.pendingSignUpData.adminEmail,
+          code,
+          "signup",
+          state.pendingSignUpData.orgName
+        );
+        $("signUpVerifyNotice").textContent = sent.devFallback
+          ? `Dev/Offline mode: New code is ${code}.`
+          : `Resent verification code to the administrator (${OWNER_ALERT_EMAIL}).`;
+      } catch (err) {
+        setBannerMessage("signUpVerifyError", err.message || "Failed to resend code.");
+      }
     });
 
     $("cancelSignUpVerifyBtn").addEventListener("click", () => {
