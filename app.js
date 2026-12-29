@@ -4,7 +4,7 @@
   // =========================================================================
   // CONFIG: Cloudflare Worker API + EmailJS
   // =========================================================================
-  const API_BASE = "[https://salesview-api.davidolufemik.workers.dev](https://salesview-api.davidolufemik.workers.dev)";
+ const API_BASE = "https://salesview-api.davidolufemik.workers.dev";
   const DEFAULT_ORG_EMAIL = "salesview31@gmail.com";
   const DEFAULT_ORG_NAME = "Salesview";
   const OWNER_ALERT_EMAIL = DEFAULT_ORG_EMAIL;
