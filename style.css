@@ -685,6 +685,10 @@ td.num {
   font-variant-numeric: tabular-nums;
 }
 
+#dailySalesTableBody tr {
+  background: #fafcff;
+}
+
 .summary-row td {
   background: #f1f5f9;
   border-top: 2px solid var(--border);
@@ -734,6 +738,10 @@ td.num {
   display: grid;
   grid-template-columns: 2fr 90px 130px auto;
   gap: 0.5rem;
+}
+
+#tab-daily-sales .payment-item-adder {
+  grid-template-columns: 2fr 95px 145px auto;
 }
 
 .inv-totals-wrap {
@@ -898,7 +906,8 @@ td.num {
     grid-template-columns: 1fr;
   }
 
-  .payment-item-adder {
+  .payment-item-adder,
+  #tab-daily-sales .payment-item-adder {
     grid-template-columns: 1fr;
   }
 }
