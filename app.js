@@ -36,6 +36,7 @@
     },
     purchases: [],
     salesSheets: {},
+    salesPreviewItems: [],
     payments: [],
     invoices: [],
     expenses: [],
@@ -380,7 +381,6 @@
     if (role === "Accountant") {
       return !["settings", "team", "team-settings"].includes(t);
     }
-    // Salesman: only daily sheet, payment & receipts, expenses, credit & part payment
     return [
       "sales",
       "daily-sales",
@@ -411,7 +411,6 @@
       switcherBox.classList.toggle("hidden", !hasSuper);
     }
 
-    // Show/hide navigation tabs strictly by role
     let firstAllowedBtn = null;
     let activeBtnIsAllowed = false;
     document.querySelectorAll(".nav-btn").forEach((btn) => {
@@ -421,7 +420,6 @@
       if (allowed && btn.classList.contains("active")) activeBtnIsAllowed = true;
     });
 
-    // If current tab is hidden for this role, switch to the first allowed tab
     if (!activeBtnIsAllowed && firstAllowedBtn) {
       const tab = firstAllowedBtn.dataset.tab;
       document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b === firstAllowedBtn));
@@ -590,7 +588,6 @@
       $("regPasswordPreviewText").textContent = v ? `${v.length} chars` : "(empty)";
     });
 
-    // Sign In (Cloud first, local account fallback)
     $("signInForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const identifier = $("signInIdentifier").value.trim().toLowerCase();
@@ -610,7 +607,6 @@
           if (!isNetworkOrRouteUnavailable(err)) throw err;
         }
 
-        // Local account verification fallback
         const users = loadLocalUsers();
         const pwHash = await hashPassword(password);
         const match = users.find(
@@ -647,7 +643,6 @@
       }
     });
 
-    // Forgot Password
     $("openForgotPwBtn").addEventListener("click", () => {
       $("signInForm").classList.add("hidden");
       $("forgotPwContainer").classList.remove("hidden");
@@ -735,7 +730,6 @@
       }
     });
 
-    // Super Admin Sign Up + EmailJS Verification
     $("superAdminRegForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const pw = $("regAdminPassword").value;
@@ -883,7 +877,6 @@
       }
     });
 
-    // Activate Staff (Cloud first, local team/users fallback)
     $("staffActivateForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const email = $("actEmail").value.trim().toLowerCase();
@@ -904,7 +897,6 @@
           if (!isNetworkOrRouteUnavailable(err)) throw err;
         }
 
-        // Check cached org team for assigned roles
         let assignedRoles = ["Salesman"];
         let matchedOrgName = DEFAULT_ORG_NAME;
         let matchedOrgEmail = DEFAULT_ORG_EMAIL;
@@ -1313,10 +1305,56 @@
   }
 
   // =========================================================================
-  // 3. DAILY SALES SHEET
+  // 3. DAILY SALES SHEET (Add Purchases Log Preview + Locked Sheet)
   // =========================================================================
+  function getPurchaseCatalogForSales() {
+    return getCatalogItems().filter((c) => c.source !== "Custom Service");
+  }
+
+  function populateSalesPurchaseDatalist() {
+    const dl = $("salesPurchaseItemsList");
+    if (!dl) return;
+    const items = getPurchaseCatalogForSales();
+    dl.innerHTML = items
+      .map((c) => `<option value="${esc(c.name)}">${esc(c.unit)} • Stock: ${c.remaining}</option>`)
+      .join("");
+  }
+
+  function renderSalesPreviewTable() {
+    const tbody = $("salesPreviewTableBody");
+    if (!tbody) return;
+    if (!state.salesPreviewItems.length) {
+      tbody.innerHTML = `<tr><td colspan="7" class="muted">No items in preview yet. Search a purchased item above and click + Add to Preview.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = state.salesPreviewItems
+      .map((it, idx) => {
+        const lineTotalQty = Number(it.qty || 0);
+        return `
+          <tr>
+            <td>${idx + 1}</td>
+            <td><strong>${esc(it.itemName)}</strong> <span class="muted">(${esc(it.unit)})</span></td>
+            <td class="num">${lineTotalQty}</td>
+            <td class="num">${formatMoney(it.sellingPrice)}</td>
+            <td class="num">${lineTotalQty}</td>
+            <td class="num">${formatMoney(it.discount || 0)}</td>
+            <td><button type="button" class="btn btn-secondary remove-sales-preview-btn" data-idx="${idx}">Remove</button></td>
+          </tr>
+        `;
+      })
+      .join("");
+
+    tbody.querySelectorAll(".remove-sales-preview-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.salesPreviewItems.splice(Number(btn.dataset.idx), 1);
+        renderSalesPreviewTable();
+      });
+    });
+  }
+
   function buildSalesRowsForDate(dateStr) {
-    const catalog = getCatalogItems().filter((c) => c.source !== "Custom Service");
+    const catalog = getPurchaseCatalogForSales();
     const savedSheet = state.salesSheets[dateStr];
     const savedMap = new Map((savedSheet?.items || []).map((r) => [String(r.itemName).toLowerCase(), r]));
     return catalog.map((item) => {
@@ -1327,7 +1365,18 @@
       const balAfter = Math.max(0, balBefore - qtySold);
       const lineTotal = Math.max(0, qtySold * item.sellingPrice - discount);
       const grossProfit = Math.max(0, qtySold * (item.sellingPrice - item.costPrice) - discount);
-      return { itemName: item.name, unit: item.unit, sellingPrice: item.sellingPrice, costPrice: item.costPrice, balBefore, qtySold, balAfter, discount, lineTotal, grossProfit };
+      return {
+        itemName: item.name,
+        unit: item.unit,
+        sellingPrice: item.sellingPrice,
+        costPrice: item.costPrice,
+        balBefore,
+        qtySold,
+        balAfter,
+        discount,
+        lineTotal,
+        grossProfit
+      };
     });
   }
 
@@ -1338,6 +1387,9 @@
     document.querySelectorAll(".sales-date-label").forEach((el) => (el.textContent = dateStr));
     $("salesDayStatusBadge").textContent = state.salesSheets[dateStr] ? "Saved Day" : "New Day Entry";
 
+    populateSalesPurchaseDatalist();
+    renderSalesPreviewTable();
+
     const search = ($("dailySalesSearchInput").value || "").trim().toLowerCase();
     const rows = buildSalesRowsForDate(dateStr).filter(
       (r) => !search || r.itemName.toLowerCase().includes(search) || r.unit.toLowerCase().includes(search)
@@ -1347,7 +1399,7 @@
 
     $("dailySalesTableBody").innerHTML = rows.length
       ? rows
-          .map((r, idx) => {
+          .map((r) => {
             totalUnits += r.qtySold;
             totalDiscount += r.discount;
             grandTotal += r.lineTotal;
@@ -1357,9 +1409,9 @@
                 <td><strong>${esc(r.itemName)}</strong> <span class="muted">(${esc(r.unit)})</span></td>
                 <td class="num">${formatMoney(r.sellingPrice)}</td>
                 <td class="num">${r.balBefore}</td>
-                <td class="num"><input type="number" class="sales-qty-input" data-idx="${idx}" min="0" max="${r.balBefore}" value="${r.qtySold}" style="width:72px;" /></td>
+                <td class="num"><strong>${r.qtySold}</strong></td>
                 <td class="num sales-bal-after">${r.balAfter}</td>
-                <td class="num"><input type="number" class="sales-disc-input" data-idx="${idx}" min="0" step="0.01" value="${r.discount}" style="width:88px;" /></td>
+                <td class="num">${formatMoney(r.discount)}</td>
                 <td class="num sales-line-total">${formatMoney(r.lineTotal)}</td>
                 <td class="num finance-restricted sales-line-profit">${formatMoney(r.grossProfit)}</td>
               </tr>
@@ -1385,10 +1437,6 @@
       }
     }
     $("monthlySalesTotal").textContent = formatMoney(monthTotal);
-
-    document.querySelectorAll(".sales-qty-input, .sales-disc-input").forEach((inp) => {
-      inp.addEventListener("input", () => recalcDailySalesDom(rows));
-    });
 
     const historyDates = Object.keys(state.salesSheets).sort().reverse();
     $("salesHistoryTableBody").innerHTML = historyDates.length
@@ -1422,29 +1470,6 @@
     applyRoleVisibility();
   }
 
-  function recalcDailySalesDom(baseRows) {
-    let totalUnits = 0, totalDisc = 0, grandTotal = 0, grossProfit = 0;
-    document.querySelectorAll("#dailySalesTableBody tr[data-item]").forEach((tr, i) => {
-      const base = baseRows[i];
-      if (!base) return;
-      const qty = Math.max(0, Math.min(base.balBefore, Number(tr.querySelector(".sales-qty-input").value || 0)));
-      const disc = Math.max(0, Number(tr.querySelector(".sales-disc-input").value || 0));
-      const lineTotal = Math.max(0, qty * base.sellingPrice - disc);
-      const profit = Math.max(0, qty * (base.sellingPrice - base.costPrice) - disc);
-      tr.querySelector(".sales-bal-after").textContent = String(Math.max(0, base.balBefore - qty));
-      tr.querySelector(".sales-line-total").textContent = formatMoney(lineTotal);
-      tr.querySelector(".sales-line-profit").textContent = formatMoney(profit);
-      totalUnits += qty; totalDisc += disc; grandTotal += lineTotal; grossProfit += profit;
-    });
-    $("liveTotalUnitsSold").textContent = String(totalUnits);
-    $("liveSheetUnitsBadge").textContent = String(totalUnits);
-    $("liveSheetGrandTotal").textContent = formatMoney(grandTotal);
-    $("liveSheetGrossProfit").textContent = formatMoney(grossProfit);
-    $("footerTotalDiscount").textContent = formatMoney(totalDisc);
-    $("footerGrandTotal").textContent = formatMoney(grandTotal);
-    $("footerGrossProfit").textContent = formatMoney(grossProfit);
-  }
-
   function initDailySalesListeners() {
     $("salesDateInput").addEventListener("change", (e) => {
       state.activeSalesDate = e.target.value || todayISO();
@@ -1455,25 +1480,88 @@
       $("dailySalesSearchInput").value = "";
       renderDailySales();
     });
+
+    $("addSalesPreviewItemBtn").addEventListener("click", () => {
+      const query = ($("salesBuilderSearchInput").value || "").trim().toLowerCase();
+      const qty = Math.max(1, Math.floor(Number($("salesBuilderQtyInput").value || 1)));
+      const discount = Math.max(0, Number($("salesBuilderDiscountInput").value || 0));
+
+      const catalog = getPurchaseCatalogForSales();
+      const match = catalog.find((c) => c.name.toLowerCase() === query)
+        || catalog.find((c) => c.name.toLowerCase().includes(query));
+
+      if (!query || !match) {
+        showToast("salesPreviewToast", "Pick a valid item from Purchase Records.", true);
+        return;
+      }
+
+      const existing = state.salesPreviewItems.find((x) => x.itemName.toLowerCase() === match.name.toLowerCase());
+      if (existing) {
+        existing.qty += qty;
+        existing.discount = Number(existing.discount || 0) + discount;
+      } else {
+        state.salesPreviewItems.push({
+          itemName: match.name,
+          unit: match.unit,
+          sellingPrice: match.sellingPrice,
+          costPrice: match.costPrice,
+          qty,
+          discount
+        });
+      }
+
+      $("salesBuilderSearchInput").value = "";
+      $("salesBuilderQtyInput").value = "1";
+      $("salesBuilderDiscountInput").value = "0";
+      showToast("salesPreviewToast", `Added ${match.name} (${qty}) to preview.`);
+      renderSalesPreviewTable();
+    });
+
+    $("addPreviewToDailySalesBtn").addEventListener("click", async () => {
+      if (!state.salesPreviewItems.length) {
+        showToast("salesPreviewToast", "Add at least one item to preview first.", true);
+        return;
+      }
+
+      const dateStr = state.activeSalesDate || todayISO();
+      const currentRows = buildSalesRowsForDate(dateStr);
+      const rowMap = new Map(currentRows.map((r) => [r.itemName.toLowerCase(), { ...r }]));
+
+      for (const pItem of state.salesPreviewItems) {
+        const key = pItem.itemName.toLowerCase();
+        const target = rowMap.get(key);
+        if (!target) continue;
+        const maxAddable = Math.max(0, target.balBefore - target.qtySold);
+        const addQty = Math.min(maxAddable, Number(pItem.qty || 0));
+        target.qtySold = Number(target.qtySold || 0) + addQty;
+        target.discount = Number(target.discount || 0) + Number(pItem.discount || 0);
+        target.balAfter = Math.max(0, target.balBefore - target.qtySold);
+        target.lineTotal = Math.max(0, target.qtySold * target.sellingPrice - target.discount);
+        target.grossProfit = Math.max(0, target.qtySold * (target.sellingPrice - target.costPrice) - target.discount);
+      }
+
+      const updatedItems = Array.from(rowMap.values());
+      state.salesSheets[dateStr] = {
+        date: dateStr,
+        savedAt: nowTimeStr(),
+        savedBy: state.currentUser?.username || state.currentUser?.email || "Staff",
+        items: updatedItems
+      };
+
+      state.salesPreviewItems = [];
+      await pushPatchToCloud("salesSheets", state.salesSheets);
+      showToast("salesToast", `Preview added to Daily Sales for ${dateStr}.`);
+      renderAll();
+    });
+
     $("submitDailySalesBtn").addEventListener("click", async () => {
       const dateStr = state.activeSalesDate || todayISO();
-      const baseRows = buildSalesRowsForDate(dateStr);
-      const items = [];
-      document.querySelectorAll("#dailySalesTableBody tr[data-item]").forEach((tr, i) => {
-        const base = baseRows[i];
-        if (!base) return;
-        const qty = Math.max(0, Math.min(base.balBefore, Number(tr.querySelector(".sales-qty-input").value || 0)));
-        const disc = Math.max(0, Number(tr.querySelector(".sales-disc-input").value || 0));
-        items.push({
-          itemName: base.itemName, unit: base.unit, sellingPrice: base.sellingPrice, costPrice: base.costPrice,
-          balBefore: base.balBefore, qtySold: qty, balAfter: Math.max(0, base.balBefore - qty), discount: disc,
-          lineTotal: Math.max(0, qty * base.sellingPrice - disc),
-          grossProfit: Math.max(0, qty * (base.sellingPrice - base.costPrice) - disc)
-        });
-      });
+      const items = buildSalesRowsForDate(dateStr);
       state.salesSheets[dateStr] = {
-        date: dateStr, savedAt: nowTimeStr(),
-        savedBy: state.currentUser?.username || state.currentUser?.email || "Staff", items
+        date: dateStr,
+        savedAt: nowTimeStr(),
+        savedBy: state.currentUser?.username || state.currentUser?.email || "Staff",
+        items
       };
       await pushPatchToCloud("salesSheets", state.salesSheets);
       showToast("salesToast", `Daily sales saved for ${dateStr}.`);
