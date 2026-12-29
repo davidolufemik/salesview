@@ -4,7 +4,7 @@
   // =========================================================================
   // CONFIG: Cloudflare Worker API + EmailJS
   // =========================================================================
-  const API_BASE = "https://salesview-api.davidolufemik.workers.dev";
+  const API_BASE = "[https://salesview-api.davidolufemik.workers.dev](https://salesview-api.davidolufemik.workers.dev)";
   const DEFAULT_ORG_EMAIL = "salesview31@gmail.com";
   const DEFAULT_ORG_NAME = "Salesview";
   const OWNER_ALERT_EMAIL = DEFAULT_ORG_EMAIL;
@@ -323,7 +323,7 @@
     }
 
     try {
-      const res = await fetch("https://api.emailjs.com/api/v1.0/email/send", {
+      const res = await fetch("[https://api.emailjs.com/api/v1.0/email/send](https://api.emailjs.com/api/v1.0/email/send)", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -1324,26 +1324,46 @@
     const tbody = $("salesPreviewTableBody");
     if (!tbody) return;
     if (!state.salesPreviewItems.length) {
-      tbody.innerHTML = `<tr><td colspan="7" class="muted">No items in preview yet. Search a purchased item above and click + Add to Preview.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="8" class="muted">No items in preview yet. Search a purchased item above and click + Add to Preview.</td></tr>`;
+      if ($("salesPreviewTotalQtyFooter")) $("salesPreviewTotalQtyFooter").innerHTML = "<strong>0</strong>";
+      if ($("salesPreviewTotalDiscountFooter")) $("salesPreviewTotalDiscountFooter").innerHTML = "<strong>₦0.00</strong>";
+      if ($("salesPreviewGrandTotalFooter")) $("salesPreviewGrandTotalFooter").innerHTML = "<strong>₦0.00</strong>";
       return;
     }
+
+    let totalQty = 0;
+    let totalDiscount = 0;
+    let grandTotal = 0;
 
     tbody.innerHTML = state.salesPreviewItems
       .map((it, idx) => {
         const lineTotalQty = Number(it.qty || 0);
+        const discount = Math.max(0, Number(it.discount || 0));
+        const unitPrice = Math.max(0, Number(it.sellingPrice || 0));
+        const lineTotal = Math.max(0, lineTotalQty * unitPrice - discount);
+
+        totalQty += lineTotalQty;
+        totalDiscount += discount;
+        grandTotal += lineTotal;
+
         return `
           <tr>
             <td>${idx + 1}</td>
             <td><strong>${esc(it.itemName)}</strong> <span class="muted">(${esc(it.unit)})</span></td>
             <td class="num">${lineTotalQty}</td>
-            <td class="num">${formatMoney(it.sellingPrice)}</td>
+            <td class="num">${formatMoney(unitPrice)}</td>
             <td class="num">${lineTotalQty}</td>
-            <td class="num">${formatMoney(it.discount || 0)}</td>
+            <td class="num">${formatMoney(discount)}</td>
+            <td class="num"><strong>${formatMoney(lineTotal)}</strong></td>
             <td><button type="button" class="btn btn-secondary remove-sales-preview-btn" data-idx="${idx}">Remove</button></td>
           </tr>
         `;
       })
       .join("");
+
+    if ($("salesPreviewTotalQtyFooter")) $("salesPreviewTotalQtyFooter").innerHTML = `<strong>${totalQty}</strong>`;
+    if ($("salesPreviewTotalDiscountFooter")) $("salesPreviewTotalDiscountFooter").innerHTML = `<strong>${formatMoney(totalDiscount)}</strong>`;
+    if ($("salesPreviewGrandTotalFooter")) $("salesPreviewGrandTotalFooter").innerHTML = `<strong>${formatMoney(grandTotal)}</strong>`;
 
     tbody.querySelectorAll(".remove-sales-preview-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
