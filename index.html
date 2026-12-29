@@ -3,108 +3,112 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sales View — Business & Accounting Portal</title>
+  <title>Sales View — Cloud Accounting, Stock & Sales Suite</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <!-- AUTH GATE (Sign In / Super Admin Sign Up / Staff Activation) -->
+  <!-- ===================================================================== -->
+  <!-- AUTH GATE (Sign In / Super Admin Sign Up / Staff Activation)          -->
+  <!-- ===================================================================== -->
   <div id="authGateScreen" class="auth-gate">
     <div class="auth-card">
       <div class="auth-brand">
-        <svg class="brand-logo-svg" viewBox="0 0 64 64" width="52" height="52" aria-hidden="true">
-          <circle cx="32" cy="32" r="30" fill="#1d5bbf" />
-          <path d="M18 40 L28 28 L35 34 L46 21" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round" />
-          <circle cx="46" cy="21" r="4" fill="#14b8a6" />
+        <svg width="44" height="44" viewBox="0 0 48 48" aria-hidden="true">
+          <rect width="48" height="48" rx="11" fill="#1d5bbf" />
+          <path d="M13 31L21 22L27 27L35 16" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+          <circle cx="35" cy="16" r="3.5" fill="#14b8a6" />
         </svg>
         <div>
-          <span class="software-tag">Sales View • CIS Technologies</span>
+          <span class="software-tag">Sales View Cloud Suite</span>
           <h2 id="authTitle">Sign In to Sales View</h2>
         </div>
       </div>
 
-      <div class="auth-mode-tabs">
+      <div class="auth-mode-tabs" role="tablist">
         <button type="button" id="modeSignInBtn" class="mode-tab active">Sign In</button>
         <button type="button" id="modeSignUpBtn" class="mode-tab">Super Admin Sign Up</button>
         <button type="button" id="modeActivateBtn" class="mode-tab">Activate Staff</button>
       </div>
 
-      <!-- Sign In -->
+      <!-- SIGN IN FORM -->
       <form id="signInForm" class="stack-form">
         <div class="form-group">
           <label for="signInIdentifier">Email or Username</label>
-          <input type="text" id="signInIdentifier" required placeholder="e.g. cis.technologies31@gmail.com" autocomplete="username" />
+          <input type="text" id="signInIdentifier" required autocomplete="username" placeholder="you@company.com or username" />
         </div>
         <div class="form-group">
           <label for="signInPassword">Password</label>
           <div class="password-field-wrap">
-            <input type="password" id="signInPassword" required placeholder="Enter password" autocomplete="current-password" />
+            <input type="password" id="signInPassword" required autocomplete="current-password" placeholder="Enter your password" />
             <button type="button" class="toggle-pw-btn" data-target="signInPassword">Show</button>
           </div>
         </div>
         <div class="auth-links-row">
-          <button type="button" id="openForgotPwBtn" class="link-btn">Forgot password?</button>
+          <button type="button" id="openForgotPwBtn" class="link-btn">Forgot Password?</button>
         </div>
         <p id="signInError" class="error-text hidden"></p>
         <button type="submit" id="signInSubmitBtn" class="btn btn-primary btn-block">Sign In</button>
       </form>
 
-      <!-- Forgot Password -->
+      <!-- FORGOT PASSWORD FLOW -->
       <div id="forgotPwContainer" class="verification-box hidden">
-        <h3>Reset Password via EmailJS</h3>
         <form id="forgotPwRequestForm" class="stack-form">
+          <h3>Reset Password</h3>
+          <p class="muted">Enter your registered account email to receive a 6-digit reset code.</p>
           <div class="form-group">
             <label for="forgotEmail">Account Email</label>
-            <input type="email" id="forgotEmail" required placeholder="you@company.com" />
+            <input type="email" id="forgotEmail" required placeholder="name@company.com" />
           </div>
           <p id="forgotError" class="error-text hidden"></p>
           <div class="form-actions">
             <button type="submit" class="btn btn-primary">Send Reset Code</button>
-            <button type="button" id="cancelForgotPwBtn" class="btn btn-secondary">Back</button>
+            <button type="button" id="cancelForgotPwBtn" class="btn btn-secondary">Back to Sign In</button>
           </div>
         </form>
-        <form id="forgotPwResetForm" class="stack-form hidden" style="margin-top:0.85rem;">
+
+        <form id="forgotPwResetForm" class="stack-form hidden">
+          <h3>Enter New Password</h3>
           <div class="form-group">
-            <label for="resetCodeInput">6-Digit Reset Code</label>
-            <input type="text" id="resetCodeInput" maxlength="6" required />
+            <label for="resetCodeInput">6-Digit Code</label>
+            <input type="text" id="resetCodeInput" maxlength="6" required placeholder="123456" />
           </div>
           <div class="form-group">
             <label for="newResetPassword">New Password</label>
-            <input type="password" id="newResetPassword" minlength="6" required />
+            <input type="password" id="newResetPassword" minlength="6" required placeholder="At least 6 characters" />
           </div>
           <p id="resetError" class="error-text hidden"></p>
           <button type="submit" class="btn btn-primary btn-block">Update Password</button>
         </form>
       </div>
 
-      <!-- Super Admin Sign Up -->
+      <!-- SUPER ADMIN SIGN UP -->
       <div id="signUpContainer" class="hidden">
         <form id="superAdminRegForm" class="stack-form">
           <div class="form-group">
             <label for="regOrgName">Organization / Business Name</label>
-            <input type="text" id="regOrgName" required placeholder="e.g. CIS Technologies" />
+            <input type="text" id="regOrgName" required placeholder="e.g. Salesview" />
           </div>
           <div class="form-group">
-            <label for="regOrgEmail">Organization Official Email</label>
-            <input type="email" id="regOrgEmail" required placeholder="e.g. cis.technologies31@gmail.com" />
+            <label for="regOrgEmail">Organization Contact Email</label>
+            <input type="email" id="regOrgEmail" required placeholder="salesview31@gmail.com" />
           </div>
           <div class="form-group">
             <label for="regUsername">Super Admin Username</label>
-            <input type="text" id="regUsername" required placeholder="e.g. David" />
+            <input type="text" id="regUsername" required placeholder="e.g. owner_admin" />
           </div>
           <div class="form-group">
-            <label for="regAdminEmail">Super Admin Email (receives approval notice)</label>
+            <label for="regAdminEmail">Super Admin Email</label>
             <input type="email" id="regAdminEmail" required placeholder="admin@company.com" />
           </div>
           <div class="form-group">
             <label for="regAdminPassword">Create Password</label>
             <div class="password-field-wrap">
-              <input type="password" id="regAdminPassword" minlength="6" required placeholder="Create password" />
+              <input type="password" id="regAdminPassword" minlength="6" required placeholder="At least 6 characters" />
               <button type="button" class="toggle-pw-btn" data-target="regAdminPassword">Show</button>
             </div>
           </div>
           <div class="password-preview-bar">
-            <span>Password check:</span>
-            <strong id="regPasswordPreviewText">(empty)</strong>
+            Password length check: <strong id="regPasswordPreviewText">(empty)</strong>
           </div>
           <div class="form-group">
             <label for="regAdminPasswordConfirm">Confirm Password</label>
@@ -114,57 +118,59 @@
             </div>
           </div>
           <p id="regError" class="error-text hidden"></p>
-          <button type="submit" id="sendSignUpBtn" class="btn btn-primary btn-block">Send Verification Code to Email</button>
+          <button type="submit" id="sendSignUpBtn" class="btn btn-primary btn-block">Send Verification Code</button>
         </form>
 
-        <form id="signUpVerifyForm" class="verification-box stack-form hidden">
-          <h3>Verify Super Admin Email</h3>
+        <form id="signUpVerifyForm" class="stack-form verification-box hidden">
           <p id="signUpVerifyNotice" class="verify-notice"></p>
           <div class="form-group">
-            <label for="signUpVerifyCode">Enter 6-Digit Verification Code</label>
-            <input type="text" id="signUpVerifyCode" maxlength="6" required placeholder="123456" />
+            <label for="signUpVerifyCode">6-Digit Verification Code</label>
+            <input type="text" id="signUpVerifyCode" maxlength="6" required placeholder="Enter 6-digit code" />
           </div>
           <p id="signUpVerifyError" class="error-text hidden"></p>
           <div class="form-actions">
             <button type="submit" id="confirmSignUpVerifyBtn" class="btn btn-primary">Verify &amp; Create Account</button>
             <button type="button" id="resendSignUpCodeBtn" class="btn btn-secondary">Resend Code</button>
-            <button type="button" id="cancelSignUpVerifyBtn" class="btn btn-secondary">Change Details</button>
+            <button type="button" id="cancelSignUpVerifyBtn" class="btn btn-secondary">Cancel</button>
           </div>
         </form>
       </div>
 
-      <!-- Activate Staff -->
+      <!-- STAFF ACTIVATION -->
       <div id="activateContainer" class="hidden">
         <form id="staffActivateForm" class="stack-form">
+          <p class="muted">Enter the email assigned by your Super Admin in Team &amp; Settings to activate your login.</p>
           <div class="form-group">
             <label for="actEmail">Assigned Staff Email</label>
             <input type="email" id="actEmail" required placeholder="staff@company.com" />
           </div>
           <div class="form-group">
             <label for="actUsername">Choose Username</label>
-            <input type="text" id="actUsername" required placeholder="e.g. TundeSales" />
+            <input type="text" id="actUsername" required placeholder="e.g. jane_sales" />
           </div>
           <div class="form-group">
             <label for="actPassword">Create Password</label>
             <div class="password-field-wrap">
-              <input type="password" id="actPassword" minlength="6" required placeholder="Create password" />
+              <input type="password" id="actPassword" minlength="6" required placeholder="At least 6 characters" />
               <button type="button" class="toggle-pw-btn" data-target="actPassword">Show</button>
             </div>
           </div>
           <p id="actError" class="error-text hidden"></p>
-          <button type="submit" id="activateSubmitBtn" class="btn btn-primary btn-block">Activate &amp; Sign In</button>
+          <button type="submit" id="activateSubmitBtn" class="btn btn-primary btn-block">Activate Account</button>
         </form>
       </div>
     </div>
   </div>
 
-  <!-- MAIN APP SHELL -->
+  <!-- ===================================================================== -->
+  <!-- MAIN APPLICATION SHELL                                                -->
+  <!-- ===================================================================== -->
   <div id="appShell" class="app-shell hidden">
     <header class="mobile-topbar no-print">
       <button type="button" id="mobileMenuToggle" class="hamburger-btn" aria-label="Open menu">&#9776;</button>
       <div class="mobile-brand-title">
-        <strong>Sales View</strong>
-        <span id="mobileOrgLabel">Loading...</span>
+        <strong id="mobileOrgLabel">Salesview</strong>
+        <span>Sales View</span>
       </div>
       <button type="button" id="mobileSignOutBtn" class="btn-sm-light">Sign Out</button>
     </header>
@@ -173,30 +179,30 @@
 
     <aside id="sidebar" class="sidebar no-print">
       <div class="brand">
-        <img id="sidebarCustomLogo" class="brand-logo hidden" alt="Organization Logo" crossorigin="anonymous" />
-        <svg id="sidebarDefaultLogo" class="brand-logo-svg" viewBox="0 0 64 64" width="46" height="46" aria-hidden="true">
-          <circle cx="32" cy="32" r="30" fill="#1d5bbf" />
-          <path d="M18 40 L28 28 L35 34 L46 21" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round" />
-          <circle cx="46" cy="21" r="4" fill="#14b8a6" />
+        <img id="sidebarCustomLogo" class="brand-logo hidden" alt="Organization Logo" />
+        <svg id="sidebarDefaultLogo" class="brand-logo" width="44" height="44" viewBox="0 0 48 48" aria-hidden="true">
+          <rect width="48" height="48" rx="10" fill="#1d5bbf" />
+          <path d="M13 31L21 22L27 27L35 16" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+          <circle cx="35" cy="16" r="3.5" fill="#14b8a6" />
         </svg>
         <div class="brand-meta">
-          <span class="software-mini">Sales View • CIS</span>
-          <h1 id="sidebarOrgName">Organization</h1>
+          <div class="software-mini">Sales View</div>
+          <h1 id="sidebarOrgName">Salesview</h1>
           <button type="button" id="copyOrgEmailBtn" class="org-email-copy-btn" title="Copy organization email">
-            <span id="sidebarOrgEmail"></span>
+            <span id="sidebarOrgEmail">salesview31@gmail.com</span>
             <span id="copyEmailStatus" class="copy-tag">Copy</span>
           </button>
         </div>
       </div>
 
-      <nav class="nav-menu">
-        <button class="nav-btn active" data-tab="dashboard">Dashboard &amp; Ledger</button>
-        <button class="nav-btn" data-tab="purchase-records">Purchase Records</button>
-        <button class="nav-btn" data-tab="daily-sales">Daily Sales Sheet</button>
-        <button class="nav-btn" data-tab="payments">Payments &amp; Receipts</button>
-        <button class="nav-btn" data-tab="expenses">Expenses</button>
-        <button class="nav-btn" data-tab="credit-part-payment">Credit &amp; Part Payment</button>
-        <button class="nav-btn" data-tab="team-settings">Team &amp; Settings</button>
+      <nav class="nav-menu" aria-label="Primary Navigation">
+        <button type="button" class="nav-btn active" data-tab="dashboard">Dashboard &amp; Ledger</button>
+        <button type="button" class="nav-btn" data-tab="purchases">Purchase Records</button>
+        <button type="button" class="nav-btn" data-tab="daily-sales">Daily Sales Sheet</button>
+        <button type="button" class="nav-btn" data-tab="payments">Payments &amp; Invoices</button>
+        <button type="button" class="nav-btn" data-tab="expenses">Expenses</button>
+        <button type="button" class="nav-btn" data-tab="credits">Credit &amp; Part Pay</button>
+        <button type="button" class="nav-btn" data-tab="settings">Team &amp; Settings</button>
       </nav>
 
       <div class="sidebar-footer">
@@ -208,9 +214,9 @@
         </div>
 
         <div id="superAdminRoleSwitcherBox" class="role-switcher-box hidden">
-          <label for="activeRoleSelect" class="small-label">Preview Role View</label>
+          <label for="activeRoleSelect" class="small-label">Role View Preview</label>
           <select id="activeRoleSelect">
-            <option value="Full">Super Admin (Full View)</option>
+            <option value="Full">Super Admin (Full)</option>
             <option value="Accountant">Accountant View</option>
             <option value="Salesman">Salesman View</option>
           </select>
@@ -222,33 +228,47 @@
     </aside>
 
     <main class="main-content">
-      <!-- 1. DASHBOARD -->
+      <!-- ================================================================= -->
+      <!-- 1. DASHBOARD & ANNUAL LEDGER                                      -->
+      <!-- ================================================================= -->
       <section id="tab-dashboard" class="tab-panel active">
-        <header class="page-header">
+        <div class="page-header">
           <div>
-            <h2>Dashboard &amp; Financial Ledger</h2>
-            <p class="subtitle">Annual ledger (<span class="dash-year-label">2026</span>) &amp; Top 10 rankings.</p>
+            <h2>Annual Financial Ledger &amp; Dashboard</h2>
+            <p class="subtitle">Live cloud summary across purchases, daily sales, expenses, and net profit.</p>
           </div>
           <div class="inline-controls">
-            <label for="dashboardYearSelect" class="inline-label">Ledger Year:</label>
-            <select id="dashboardYearSelect" class="year-select"></select>
-            <button type="button" id="downloadFinancialExcelBtn" class="btn btn-secondary finance-restricted">Download Excel</button>
-            <button type="button" id="downloadFinancialPdfBtn" class="btn btn-primary finance-restricted">Download PDF</button>
+            <label for="dashboardYearSelect" class="inline-label">Ledger Year</label>
+            <select id="dashboardYearSelect"></select>
+            <button type="button" id="downloadFinancialExcelBtn" class="btn btn-secondary finance-restricted">Export Excel (CSV)</button>
+            <button type="button" id="downloadFinancialPdfBtn" class="btn btn-primary finance-restricted">Export PDF</button>
           </div>
-        </header>
+        </div>
 
-        <div class="kpi-row" style="margin-bottom:1.25rem;">
-          <div class="kpi-card"><span class="kpi-label">Items Sold (<span class="dash-year-label">2026</span>)</span><strong id="dashTotalUnits" class="kpi-value">0</strong></div>
-          <div class="kpi-card finance-restricted"><span class="kpi-label">Amount Made (<span class="dash-year-label">2026</span>)</span><strong id="dashTotalRevenue" class="kpi-value">₦0.00</strong></div>
-          <div class="kpi-card finance-restricted"><span class="kpi-label">Expenses (<span class="dash-year-label">2026</span>)</span><strong id="dashTotalExpenses" class="kpi-value">₦0.00</strong></div>
-          <div class="kpi-card finance-restricted"><span class="kpi-label">Net Profit (<span class="dash-year-label">2026</span>)</span><strong id="dashNetProfit" class="kpi-value">₦0.00</strong></div>
+        <div class="kpi-row" style="margin-bottom: 1.15rem;">
+          <div class="kpi-card">
+            <span class="kpi-label">Total Items Sold (<span class="dash-year-label"></span>)</span>
+            <strong id="dashTotalUnits" class="kpi-value">0</strong>
+          </div>
+          <div class="kpi-card finance-restricted">
+            <span class="kpi-label">Amount Made (<span class="dash-year-label"></span>)</span>
+            <strong id="dashTotalRevenue" class="kpi-value">₦0.00</strong>
+          </div>
+          <div class="kpi-card finance-restricted">
+            <span class="kpi-label">Expenses (<span class="dash-year-label"></span>)</span>
+            <strong id="dashTotalExpenses" class="kpi-value">₦0.00</strong>
+          </div>
+          <div class="kpi-card finance-restricted">
+            <span class="kpi-label">Net Profit (<span class="dash-year-label"></span>)</span>
+            <strong id="dashNetProfit" class="kpi-value">₦0.00</strong>
+          </div>
         </div>
 
         <div class="two-col-grid">
           <div class="card">
             <div class="card-header-flex">
-              <h3>Top 10 Selling Items (By Quantity)</h3>
-              <select id="topSellingPeriodSelect" class="period-select">
+              <h3>Top Selling Items (By Quantity)</h3>
+              <select id="topSellingPeriodSelect">
                 <option value="weekly">Weekly</option>
                 <option value="monthly" selected>Monthly</option>
                 <option value="quarterly">Quarterly</option>
@@ -258,7 +278,14 @@
             </div>
             <div class="table-wrapper">
               <table>
-                <thead><tr><th>#</th><th>Item</th><th class="num">Qty Sold</th><th class="num finance-restricted">Amount</th></tr></thead>
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Item</th>
+                    <th class="num">Qty Sold</th>
+                    <th class="num finance-restricted">Revenue</th>
+                  </tr>
+                </thead>
                 <tbody id="topSellingTableBody"></tbody>
               </table>
             </div>
@@ -266,8 +293,8 @@
 
           <div class="card">
             <div class="card-header-flex">
-              <h3>Top 10 Items (By Revenue)</h3>
-              <select id="topRevenuePeriodSelect" class="period-select">
+              <h3>Top Revenue Items</h3>
+              <select id="topRevenuePeriodSelect">
                 <option value="weekly">Weekly</option>
                 <option value="monthly" selected>Monthly</option>
                 <option value="quarterly">Quarterly</option>
@@ -277,7 +304,14 @@
             </div>
             <div class="table-wrapper">
               <table>
-                <thead><tr><th>#</th><th>Item</th><th class="num">Qty Sold</th><th class="num">Revenue</th></tr></thead>
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Item</th>
+                    <th class="num">Qty Sold</th>
+                    <th class="num">Revenue</th>
+                  </tr>
+                </thead>
                 <tbody id="topRevenueTableBody"></tbody>
               </table>
             </div>
@@ -285,7 +319,7 @@
         </div>
 
         <div class="card">
-          <h3>Annual Monthly Ledger (<span class="dash-year-label">2026</span>)</h3>
+          <h3>Monthly Breakdown — <span class="dash-year-label"></span></h3>
           <div class="table-wrapper">
             <table>
               <thead>
@@ -302,10 +336,10 @@
               <tfoot>
                 <tr class="summary-row">
                   <td><strong>Year Total</strong></td>
-                  <td class="num"><strong id="dashFooterUnits">0</strong></td>
-                  <td class="num finance-restricted"><strong id="dashFooterRevenue">₦0.00</strong></td>
-                  <td class="num finance-restricted"><strong id="dashFooterExpenses">₦0.00</strong></td>
-                  <td class="num finance-restricted"><strong id="dashFooterNetProfit">₦0.00</strong></td>
+                  <td id="dashFooterUnits" class="num"><strong>0</strong></td>
+                  <td id="dashFooterRevenue" class="num finance-restricted"><strong>₦0.00</strong></td>
+                  <td id="dashFooterExpenses" class="num finance-restricted"><strong>₦0.00</strong></td>
+                  <td id="dashFooterNetProfit" class="num finance-restricted"><strong>₦0.00</strong></td>
                   <td class="num">—</td>
                 </tr>
               </tfoot>
@@ -314,37 +348,69 @@
         </div>
       </section>
 
-      <!-- 2. PURCHASE RECORDS -->
-      <section id="tab-purchase-records" class="tab-panel">
-        <header class="page-header">
+      <!-- ================================================================= -->
+      <!-- 2. PURCHASE RECORDS & STOCK CONTROL                               -->
+      <!-- ================================================================= -->
+      <section id="tab-purchases" class="tab-panel">
+        <div class="page-header">
           <div>
             <h2>Purchase Records &amp; Stock Control</h2>
-            <p class="subtitle">Every purchase syncs directly into Daily Sales, Services Rendered, and Stock Levels.</p>
+            <p class="subtitle">Record incoming stock, unit costs, selling prices, and min/reorder/max thresholds.</p>
           </div>
-          <div class="kpi-row finance-restricted">
-            <div class="kpi-card"><span class="kpi-label">Total Purchases (Cost)</span><strong id="totalPurchasesValue" class="kpi-value">₦0.00</strong></div>
-            <div class="kpi-card"><span class="kpi-label">Expected Sales Value</span><strong id="totalPurchasesSalesValue" class="kpi-value">₦0.00</strong></div>
+          <div class="inline-controls">
+            <button type="button" id="downloadPurchasesExcelBtn" class="btn btn-secondary finance-restricted">Export Excel (CSV)</button>
+            <button type="button" id="downloadPurchasesPdfBtn" class="btn btn-primary finance-restricted">Export PDF</button>
           </div>
-        </header>
+        </div>
 
         <div class="card">
           <h3>Record New Purchase</h3>
           <form id="purchaseForm" class="form-grid">
-            <div class="form-group"><label for="purchDate">Purchase Date</label><input type="date" id="purchDate" required /></div>
-            <div class="form-group"><label for="purchSupplier">Supplier Name</label><input type="text" id="purchSupplier" required placeholder="e.g. Prime Wholesale" /></div>
-            <div class="form-group"><label for="purchItemName">Item / Product Name</label><input type="text" id="purchItemName" required placeholder="e.g. Wireless Mouse" /></div>
-            <div class="form-group"><label for="purchUnitType">Unit Type</label><input type="text" id="purchUnitType" value="pcs" required /></div>
-            <div class="form-group"><label for="purchQty">Quantity Bought</label><input type="number" id="purchQty" min="1" required /></div>
-            <div class="form-group"><label for="purchUnitCost">Cost Price per Unit (₦)</label><input type="number" id="purchUnitCost" min="0" step="0.01" required /></div>
-            <div class="form-group"><label for="purchSellingPrice">Selling Price per Unit (₦)</label><input type="number" id="purchSellingPrice" min="0" step="0.01" required /></div>
-            <div class="form-group"><label for="purchMinLevel">Min Stock Level</label><input type="number" id="purchMinLevel" min="0" value="5" required /></div>
-            <div class="form-group"><label for="purchReorderLevel">Reorder Level</label><input type="number" id="purchReorderLevel" min="0" value="15" required /></div>
-            <div class="form-group"><label for="purchMaxLevel">Max Stock Level</label><input type="number" id="purchMaxLevel" min="1" value="100" required /></div>
+            <div class="form-group">
+              <label for="purchDate">Date</label>
+              <input type="date" id="purchDate" required />
+            </div>
+            <div class="form-group">
+              <label for="purchSupplier">Supplier / Vendor</label>
+              <input type="text" id="purchSupplier" required placeholder="e.g. Apex Distributors" />
+            </div>
+            <div class="form-group">
+              <label for="purchItemName">Item Name</label>
+              <input type="text" id="purchItemName" required placeholder="e.g. Wireless Mouse" />
+            </div>
+            <div class="form-group">
+              <label for="purchUnitType">Unit Type</label>
+              <input type="text" id="purchUnitType" value="pcs" required />
+            </div>
+            <div class="form-group">
+              <label for="purchQty">Quantity Bought</label>
+              <input type="number" id="purchQty" min="1" step="1" required />
+            </div>
+            <div class="form-group">
+              <label for="purchUnitCost">Cost Price (Per Unit)</label>
+              <input type="number" id="purchUnitCost" min="0" step="0.01" required />
+            </div>
+            <div class="form-group">
+              <label for="purchSellingPrice">Selling Price (Per Unit)</label>
+              <input type="number" id="purchSellingPrice" min="0" step="0.01" required />
+            </div>
+            <div class="form-group">
+              <label for="purchMinLevel">Min Stock Level</label>
+              <input type="number" id="purchMinLevel" min="0" value="5" />
+            </div>
+            <div class="form-group">
+              <label for="purchReorderLevel">Reorder Level</label>
+              <input type="number" id="purchReorderLevel" min="0" value="15" />
+            </div>
+            <div class="form-group">
+              <label for="purchMaxLevel">Max Stock Level</label>
+              <input type="number" id="purchMaxLevel" min="0" value="100" />
+            </div>
             <div class="form-group full-width">
               <div class="valuation-preview-box">
-                <span class="preview-label">Purchase Total Cost</span>
+                <span class="preview-label">Purchase Total (Cost):</span>
                 <strong id="livePurchaseTotal" class="preview-amount">₦0.00</strong>
-                <small id="livePurchaseExpectedSales" class="preview-sub">Amount to make: ₦0.00</small>
+                <span id="livePurchaseExpectedSales" class="preview-sub">Amount to make: ₦0.00</span>
               </div>
             </div>
             <div class="form-group full-width form-actions">
@@ -356,10 +422,10 @@
 
         <div class="card">
           <div class="card-header-flex">
-            <h3>Purchase History &amp; Remaining Stock</h3>
+            <h3>Purchase Ledger</h3>
             <div class="inline-controls">
-              <select id="purchaseFilterMode" class="period-select">
-                <option value="all" selected>All Purchases</option>
+              <select id="purchaseFilterMode">
+                <option value="all">All Dates</option>
                 <option value="day">By Day</option>
                 <option value="week">By Week</option>
                 <option value="month">By Month</option>
@@ -367,66 +433,98 @@
               <input type="date" id="purchaseFilterDay" class="hidden" />
               <input type="week" id="purchaseFilterWeek" class="hidden" />
               <input type="month" id="purchaseFilterMonth" class="hidden" />
-              <button type="button" id="downloadPurchasesExcelBtn" class="btn btn-secondary finance-restricted">Download Excel</button>
-              <button type="button" id="downloadPurchasesPdfBtn" class="btn btn-primary finance-restricted">Download PDF</button>
             </div>
           </div>
           <div class="table-wrapper">
             <table>
               <thead>
                 <tr>
-                  <th>Date</th><th>Supplier</th><th>Item</th><th>Unit</th>
-                  <th class="num">Bought</th><th class="num">Remaining</th><th class="num">Min/Re/Max</th>
-                  <th class="num">Cost</th><th class="num">Selling</th>
-                  <th class="num finance-restricted">Total Cost</th><th class="num finance-restricted">Expected Sales</th>
+                  <th>Date</th>
+                  <th>Supplier</th>
+                  <th>Item</th>
+                  <th>Unit</th>
+                  <th class="num">Bought</th>
+                  <th class="num">Remaining</th>
+                  <th class="num">Min/Re/Max</th>
+                  <th class="num">Cost</th>
+                  <th class="num">Selling</th>
+                  <th class="num finance-restricted">Total Cost</th>
+                  <th class="num finance-restricted">Expected Sales</th>
                 </tr>
               </thead>
               <tbody id="purchaseTableBody"></tbody>
+              <tfoot>
+                <tr class="summary-row finance-restricted">
+                  <td colspan="9"><strong>Filtered Totals</strong></td>
+                  <td id="totalPurchasesValue" class="num"><strong>₦0.00</strong></td>
+                  <td id="totalPurchasesSalesValue" class="num"><strong>₦0.00</strong></td>
+                </tr>
+              </tfoot>
             </table>
           </div>
         </div>
       </section>
 
-      <!-- 3. DAILY SALES SHEET -->
+      <!-- ================================================================= -->
+      <!-- 3. DAILY SALES SHEET                                              -->
+      <!-- ================================================================= -->
       <section id="tab-daily-sales" class="tab-panel">
-        <header class="page-header">
+        <div class="page-header">
           <div>
-            <h2>Daily Sales Sheet</h2>
-            <p class="subtitle">Each day starts fresh at 0. Populated from Add Purchases Log (locked against manual edits).</p>
+            <h2>Daily Sales Sheet — <span id="salesDateDisplay"></span></h2>
+            <p class="subtitle">Pick items from Purchase Records into the preview log, then add them into the locked Daily Sales sheet.</p>
           </div>
           <div class="inline-controls">
-            <label for="salesDateInput" class="inline-label">Sales Date:</label>
+            <label for="salesDateInput" class="inline-label">Sheet Date</label>
             <input type="date" id="salesDateInput" />
             <span id="salesDayStatusBadge" class="role-pill">New Day Entry</span>
+            <button type="button" id="downloadSalesExcelBtn" class="btn btn-secondary finance-restricted">Export Day CSV</button>
+            <button type="button" id="downloadSalesPdfBtn" class="btn btn-primary finance-restricted">Export Day PDF</button>
           </div>
-        </header>
-
-        <div class="kpi-row" style="margin-bottom:1.25rem;">
-          <div class="kpi-card"><span class="kpi-label">Total Units Sold (<span class="sales-date-label"></span>)</span><strong id="liveTotalUnitsSold" class="kpi-value">0</strong></div>
-          <div class="kpi-card finance-restricted"><span class="kpi-label">Day Grand Total</span><strong id="liveSheetGrandTotal" class="kpi-value">₦0.00</strong></div>
-          <div class="kpi-card finance-restricted"><span class="kpi-label">Day Gross Profit</span><strong id="liveSheetGrossProfit" class="kpi-value">₦0.00</strong></div>
-          <div class="kpi-card finance-restricted"><span class="kpi-label">Month Sales (<span id="selectedMonthLabel"></span>)</span><strong id="monthlySalesTotal" class="kpi-value">₦0.00</strong></div>
         </div>
 
-        <!-- NEW: Add Purchases Log / Customer Sales Preview Builder -->
+        <div class="kpi-row" style="margin-bottom: 1.1rem;">
+          <div class="kpi-card">
+            <span class="kpi-label">Units Sold (<span class="sales-date-label"></span>)</span>
+            <strong id="liveTotalUnitsSold" class="kpi-value">0</strong>
+          </div>
+          <div class="kpi-card finance-restricted">
+            <span class="kpi-label">Amount Made (<span class="sales-date-label"></span>)</span>
+            <strong id="liveSheetGrandTotal" class="kpi-value">₦0.00</strong>
+          </div>
+          <div class="kpi-card finance-restricted">
+            <span class="kpi-label">Gross Profit (<span class="sales-date-label"></span>)</span>
+            <strong id="liveSheetGrossProfit" class="kpi-value">₦0.00</strong>
+          </div>
+          <div class="kpi-card finance-restricted">
+            <span class="kpi-label">Month Total (<span id="selectedMonthLabel"></span>)</span>
+            <strong id="monthlySalesTotal" class="kpi-value">₦0.00</strong>
+          </div>
+        </div>
+
+        <!-- ADD PURCHASES LOG / PREVIEW BUILDER -->
         <div class="card">
           <div class="card-header-flex">
-            <div>
-              <h3>Add Purchases Log (Customer Sales Preview)</h3>
-              <p class="subtitle">Search an item from Purchase Records, set quantity, drop into preview, then add to Daily Sales.</p>
+            <h3>Add Purchases Log (Customer Preview)</h3>
+            <span class="muted">Select purchased items, set quantity &amp; optional discount, then add to Daily Sales.</span>
+          </div>
+          <div class="payment-picker-box">
+            <div class="payment-item-adder">
+              <input
+                type="search"
+                id="salesBuilderSearchInput"
+                list="salesPurchaseItemsList"
+                placeholder="Search item from Purchase Records..."
+                autocomplete="off"
+              />
+              <datalist id="salesPurchaseItemsList"></datalist>
+              <input type="number" id="salesBuilderQtyInput" min="1" step="1" value="1" placeholder="Qty" />
+              <input type="number" id="salesBuilderDiscountInput" min="0" step="0.01" value="0" placeholder="Discount (Optional)" />
+              <button type="button" id="addSalesPreviewItemBtn" class="btn btn-secondary">+ Add to Preview</button>
             </div>
-            <button type="button" id="addPreviewToDailySalesBtn" class="btn btn-primary">Add to Daily Sales</button>
           </div>
 
-          <div class="payment-item-adder" style="margin-top:0.75rem;">
-            <input type="search" id="salesBuilderSearchInput" list="salesPurchaseItemsList" placeholder="Search item from purchase records..." />
-            <datalist id="salesPurchaseItemsList"></datalist>
-            <input type="number" id="salesBuilderQtyInput" min="1" value="1" placeholder="Qty" />
-            <input type="number" id="salesBuilderDiscountInput" min="0" step="0.01" value="0" placeholder="Optional discount (₦)" />
-            <button type="button" id="addSalesPreviewItemBtn" class="btn btn-secondary">+ Add to Preview</button>
-          </div>
-
-          <div class="table-wrapper" style="margin-top:0.85rem;">
+          <div class="table-wrapper" style="margin-top: 0.75rem;">
             <table>
               <thead>
                 <tr>
@@ -436,71 +534,90 @@
                   <th class="num">Unit Price (Selling Price)</th>
                   <th class="num">Total Quantity</th>
                   <th class="num">Discount (Optional)</th>
+                  <th class="num">Total</th>
                   <th>Action</th>
                 </tr>
               </thead>
               <tbody id="salesPreviewTableBody"></tbody>
+              <tfoot>
+                <tr class="summary-row">
+                  <td colspan="4"><strong>Preview Totals</strong></td>
+                  <td id="salesPreviewTotalQtyFooter" class="num"><strong>0</strong></td>
+                  <td id="salesPreviewTotalDiscountFooter" class="num"><strong>₦0.00</strong></td>
+                  <td id="salesPreviewGrandTotalFooter" class="num"><strong>₦0.00</strong></td>
+                  <td></td>
+                </tr>
+              </tfoot>
             </table>
           </div>
-          <p id="salesPreviewToast" class="toast-msg" style="margin-top:0.65rem;"></p>
+
+          <div class="form-actions" style="margin-top: 0.75rem;">
+            <button type="button" id="addPreviewToDailySalesBtn" class="btn btn-primary">Add to Daily Sales</button>
+            <span id="salesPreviewToast" class="toast-msg"></span>
+          </div>
         </div>
 
+        <!-- DAILY SALES SHEET (READ-ONLY / LOCKED) -->
         <div class="card">
           <div class="card-header-flex">
-            <h3>Sales Sheet for <span id="salesDateDisplay"></span> <span class="role-pill">Locked (Auto-Filled)</span></h3>
-            <div class="inline-controls">
-              <button type="button" id="downloadSalesExcelBtn" class="btn btn-secondary">Download Excel</button>
-              <button type="button" id="downloadSalesPdfBtn" class="btn btn-primary">Download PDF</button>
-              <button type="button" id="submitDailySalesBtn" class="btn btn-primary">Save &amp; Submit Day Sales</button>
-            </div>
+            <h3>Daily Sales Sheet — <span class="sales-date-label"></span></h3>
+            <span class="role-pill">Locked Sheet (Updated from Preview)</span>
           </div>
-
           <div class="search-bar-row">
-            <input type="search" id="dailySalesSearchInput" placeholder="Search item name or unit..." />
+            <input type="search" id="dailySalesSearchInput" placeholder="Search items in daily sales sheet..." />
             <button type="button" id="clearSalesSearchBtn" class="btn btn-secondary">Clear</button>
           </div>
-
           <div class="table-wrapper">
             <table>
               <thead>
                 <tr>
-                  <th>Item</th><th class="num">Price</th><th class="num">Bal B/F</th>
-                  <th class="num">Qty Sold</th><th class="num">Bal After</th>
-                  <th class="num">Discount</th><th class="num">Line Total</th>
+                  <th>Item</th>
+                  <th class="num">Selling Price</th>
+                  <th class="num">Bal B/F</th>
+                  <th class="num">Qty Sold</th>
+                  <th class="num">Bal After</th>
+                  <th class="num">Discount</th>
+                  <th class="num">Line Total</th>
                   <th class="num finance-restricted">Gross Profit</th>
                 </tr>
               </thead>
               <tbody id="dailySalesTableBody"></tbody>
               <tfoot>
                 <tr class="summary-row">
-                  <td colspan="3"><strong>Day Totals</strong></td>
-                  <td class="num"><strong id="liveSheetUnitsBadge">0</strong></td>
-                  <td></td>
-                  <td class="num"><strong id="footerTotalDiscount">₦0.00</strong></td>
-                  <td class="num"><strong id="footerGrandTotal">₦0.00</strong></td>
-                  <td class="num finance-restricted"><strong id="footerGrossProfit">₦0.00</strong></td>
+                  <td colspan="5"><strong>Totals (<span id="liveSheetUnitsBadge">0</span> units)</strong></td>
+                  <td id="footerTotalDiscount" class="num"><strong>₦0.00</strong></td>
+                  <td id="footerGrandTotal" class="num"><strong>₦0.00</strong></td>
+                  <td id="footerGrossProfit" class="num finance-restricted"><strong>₦0.00</strong></td>
                 </tr>
               </tfoot>
             </table>
           </div>
-          <p id="salesToast" class="toast-msg" style="margin-top:0.75rem;"></p>
+          <div class="form-actions" style="margin-top: 0.85rem;">
+            <button type="button" id="submitDailySalesBtn" class="btn btn-primary">Submit &amp; Sync Daily Sales</button>
+            <span id="salesToast" class="toast-msg"></span>
+          </div>
         </div>
 
         <div class="card">
           <div class="card-header-flex">
-            <h3>Daily Sales History</h3>
+            <h3>Saved Daily Sales History</h3>
             <div class="inline-controls">
-              <button type="button" id="downloadAllSalesHistoryExcelBtn" class="btn btn-secondary finance-restricted">Export Excel</button>
-              <button type="button" id="downloadAllSalesHistoryPdfBtn" class="btn btn-primary finance-restricted">Export PDF</button>
+              <button type="button" id="downloadAllSalesHistoryExcelBtn" class="btn btn-secondary finance-restricted">Export History CSV</button>
+              <button type="button" id="downloadAllSalesHistoryPdfBtn" class="btn btn-primary finance-restricted">Export History PDF</button>
             </div>
           </div>
           <div class="table-wrapper">
             <table>
               <thead>
                 <tr>
-                  <th>Date</th><th>Time</th><th>Recorded By</th><th class="num">Units</th>
-                  <th class="num">Discount</th><th class="num finance-restricted">Revenue</th>
-                  <th class="num finance-restricted">Profit</th><th>Action</th>
+                  <th>Date</th>
+                  <th>Saved At</th>
+                  <th>Saved By</th>
+                  <th class="num">Units</th>
+                  <th class="num">Discount</th>
+                  <th class="num finance-restricted">Revenue</th>
+                  <th class="num finance-restricted">Profit</th>
+                  <th>Action</th>
                 </tr>
               </thead>
               <tbody id="salesHistoryTableBody"></tbody>
@@ -509,199 +626,275 @@
         </div>
       </section>
 
-      <!-- 4. PAYMENTS, RECEIPTS & INVOICES -->
+      <!-- ================================================================= -->
+      <!-- 4. PAYMENTS & COMMERCIAL INVOICES                                 -->
+      <!-- ================================================================= -->
       <section id="tab-payments" class="tab-panel">
-        <header class="page-header">
+        <div class="page-header">
           <div>
             <h2>Payments, Receipts &amp; Commercial Invoices</h2>
-            <p class="subtitle">Record multi-item payments, print 80mm thermal / A4 receipts, or generate formal commercial invoices.</p>
+            <p class="subtitle">Record customer payments, generate thermal/A4 receipts, and issue invoices.</p>
           </div>
-          <div class="kpi-row">
-            <div class="kpi-card"><span class="kpi-label">Payments (<span id="paymentDayLabel"></span>)</span><strong id="paymentDayCountKpi" class="kpi-value">0</strong></div>
-            <div class="kpi-card finance-restricted"><span class="kpi-label">Day Total</span><strong id="paymentDayTotalKpi" class="kpi-value">₦0.00</strong></div>
-          </div>
-        </header>
+        </div>
 
         <div class="payment-subtabs">
-          <button type="button" id="subTabPaymentBtn" class="subtab-btn active">Payment &amp; Receipt</button>
+          <button type="button" id="subTabPaymentBtn" class="subtab-btn active">Record Payment</button>
           <button type="button" id="subTabInvoiceBtn" class="subtab-btn">Commercial Invoice</button>
         </div>
 
-        <div id="paymentSubPanel">
-          <div class="card">
-            <h3>Record Payment</h3>
-            <form id="paymentEntryForm" class="form-grid">
-              <div class="form-group"><label for="payDate">Date</label><input type="date" id="payDate" required /></div>
-              <div class="form-group">
-                <label for="payMode">Mode of Payment</label>
-                <select id="payMode">
-                  <option value="Cash">Cash</option>
-                  <option value="POS / Card">POS / Card</option>
-                  <option value="Bank Transfer">Bank Transfer</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label for="payStatus">Payment Status</label>
-                <select id="payStatus">
-                  <option value="Paid">Paid</option>
-                  <option value="Pending">Pending</option>
-                </select>
-              </div>
+        <div id="paymentSubPanel" class="card">
+          <h3>Record Customer Payment</h3>
+          <form id="paymentEntryForm" class="form-grid">
+            <div class="form-group">
+              <label for="payDate">Date</label>
+              <input type="date" id="payDate" required />
+            </div>
+            <div class="form-group">
+              <label for="payMode">Payment Mode</label>
+              <select id="payMode">
+                <option value="Cash">Cash</option>
+                <option value="POS">POS</option>
+                <option value="Transfer">Transfer</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="payStatus">Status</label>
+              <select id="payStatus">
+                <option value="Confirmed">Confirmed</option>
+                <option value="Pending">Pending (Notify Admin)</option>
+              </select>
+            </div>
 
-              <div class="form-group full-width payment-picker-box">
-                <label>Add Items / Services</label>
-                <div class="payment-item-adder">
-                  <select id="payServiceSelect"><option value="">-- Select an item / service --</option></select>
-                  <input type="number" id="payItemQtyInput" min="1" value="1" placeholder="Qty" />
-                  <input type="number" id="payItemUnitPriceInput" min="0" step="0.01" placeholder="Unit price" />
-                  <button type="button" id="addPaymentItemBtn" class="btn btn-secondary">+ Add</button>
-                </div>
-                <div class="table-wrapper" style="margin-top:0.75rem;">
-                  <table>
-                    <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Unit Price</th><th class="num">Line Total</th><th>Action</th></tr></thead>
-                    <tbody id="selectedPaymentItemsBody"></tbody>
-                  </table>
-                </div>
+            <div class="form-group full-width payment-picker-box">
+              <label>Add Items / Services</label>
+              <div class="payment-item-adder">
+                <select id="payServiceSelect"></select>
+                <input type="number" id="payItemQtyInput" min="1" value="1" />
+                <input type="number" id="payItemUnitPriceInput" min="0" step="0.01" placeholder="Unit Price" />
+                <button type="button" id="addPaymentItemBtn" class="btn btn-secondary">+ Add</button>
               </div>
-
-              <div class="form-group"><label for="payDiscount">Optional Discount (₦)</label><input type="number" id="payDiscount" min="0" step="0.01" value="0" /></div>
-              <div class="form-group"><label for="payAmount">Grand Total (₦)</label><input type="number" id="payAmount" step="0.01" readonly required /></div>
-              <div class="form-group full-width form-actions">
-                <button type="submit" class="btn btn-primary">Review &amp; Process Payment</button>
-                <span id="paymentToast" class="toast-msg"></span>
+              <div class="table-wrapper" style="margin-top: 0.65rem;">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Item</th>
+                      <th class="num">Qty</th>
+                      <th class="num">Price</th>
+                      <th class="num">Total</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="selectedPaymentItemsBody"></tbody>
+                </table>
               </div>
-            </form>
-          </div>
+            </div>
 
-          <div class="card">
-            <div class="card-header-flex">
-              <h3>Payments Summary — <span id="paymentSummaryDateTitle"></span></h3>
+            <div class="form-group">
+              <label for="payDiscount">Discount (₦)</label>
+              <input type="number" id="payDiscount" min="0" step="0.01" value="0" />
+            </div>
+            <div class="form-group">
+              <label for="payAmount">Grand Total (₦)</label>
+              <input type="number" id="payAmount" readonly value="0.00" />
+            </div>
+            <div class="form-group full-width form-actions">
+              <button type="submit" class="btn btn-primary">Review &amp; Process Payment</button>
+              <span id="paymentToast" class="toast-msg"></span>
+            </div>
+          </form>
+        </div>
+
+        <div id="invoiceSubPanel" class="card hidden">
+          <h3>Create Commercial Invoice</h3>
+          <form id="invoiceEntryForm" class="form-grid">
+            <div class="form-group">
+              <label for="invDate">Invoice Date</label>
+              <input type="date" id="invDate" required />
+            </div>
+            <div class="form-group">
+              <label for="invDueDate">Due Date</label>
+              <input type="date" id="invDueDate" required />
+            </div>
+            <div class="form-group">
+              <label for="invContact">Customer / Company</label>
+              <input type="text" id="invContact" required placeholder="Client name or business" />
+            </div>
+
+            <div class="form-group full-width payment-picker-box">
+              <label>Invoice Line Items</label>
+              <div class="payment-item-adder">
+                <select id="invServiceSelect"></select>
+                <input type="number" id="invItemQtyInput" min="1" value="1" />
+                <input type="number" id="invItemUnitPriceInput" min="0" step="0.01" placeholder="Unit Price" />
+                <button type="button" id="addInvoiceItemBtn" class="btn btn-secondary">+ Add</button>
+              </div>
+              <div class="table-wrapper" style="margin-top: 0.65rem;">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Description</th>
+                      <th class="num">Qty</th>
+                      <th class="num">Price</th>
+                      <th class="num">Amount</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="selectedInvoiceItemsBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="invDiscount">Discount (₦)</label>
+              <input type="number" id="invDiscount" min="0" step="0.01" value="0" />
+            </div>
+            <div class="form-group full-width">
+              <label for="invNotes">Notes / Payment Terms</label>
+              <input type="text" id="invNotes" placeholder="e.g. Payable within 7 days" />
+            </div>
+
+            <div class="form-group full-width inv-totals-wrap">
+              <div class="inv-totals-card">
+                <div class="inv-total-row"><span>Subtotal</span><strong id="invoiceDraftSubtotalLabel">₦0.00</strong></div>
+                <div class="inv-total-row discount"><span>Discount</span><strong id="invoiceDraftDiscountLabel">₦0.00</strong></div>
+                <div class="inv-total-divider"></div>
+                <div class="inv-total-row grand"><span>Total</span><strong id="invoiceDraftTotalLabel">₦0.00</strong></div>
+              </div>
+            </div>
+
+            <div class="form-group full-width form-actions">
+              <button type="submit" class="btn btn-primary">Save &amp; Preview Invoice</button>
+              <span id="invoiceToast" class="toast-msg"></span>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header-flex">
+            <h3>Payments Summary — <span id="paymentSummaryDateTitle"></span></h3>
+            <div class="inline-controls">
               <input type="date" id="paymentSummaryDateInput" />
-            </div>
-            <div class="table-wrapper">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Date</th><th>Items</th><th class="num">Discount</th>
-                    <th class="num finance-restricted">Grand Total</th><th>Mode</th><th>Status</th><th>Receipt</th>
-                  </tr>
-                </thead>
-                <tbody id="paymentsSummaryTableBody"></tbody>
-                <tfoot>
-                  <tr class="summary-row finance-restricted">
-                    <td colspan="3"><strong>Day Total</strong></td>
-                    <td class="num"><strong id="paymentsSummaryFooterTotal">₦0.00</strong></td>
-                    <td colspan="3"></td>
-                  </tr>
-                </tfoot>
-              </table>
+              <span class="role-pill">Count: <strong id="paymentDayCountKpi">0</strong></span>
+              <span class="role-pill finance-restricted">Total (<span id="paymentDayLabel"></span>): <strong id="paymentDayTotalKpi">₦0.00</strong></span>
             </div>
           </div>
-
-          <div class="card">
-            <h3>Order Approval Requests (Sent to cis.technologies31@gmail.com)</h3>
-            <div class="table-wrapper">
-              <table>
-                <thead><tr><th>Order ID</th><th>Staff</th><th>Items</th><th class="num finance-restricted">Amount</th><th>Status</th></tr></thead>
-                <tbody id="approvalsTableBody"></tbody>
-              </table>
-            </div>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Items</th>
+                  <th class="num">Discount</th>
+                  <th class="num finance-restricted">Grand Total</th>
+                  <th>Mode</th>
+                  <th>Status</th>
+                  <th>Receipt</th>
+                </tr>
+              </thead>
+              <tbody id="paymentsSummaryTableBody"></tbody>
+              <tfoot>
+                <tr class="summary-row finance-restricted">
+                  <td colspan="3"><strong>Day Total</strong></td>
+                  <td id="paymentsSummaryFooterTotal" class="num"><strong>₦0.00</strong></td>
+                  <td colspan="3"></td>
+                </tr>
+              </tfoot>
+            </table>
           </div>
         </div>
 
-        <div id="invoiceSubPanel" class="hidden">
-          <div class="card">
-            <h3>Generate Commercial Invoice</h3>
-            <form id="invoiceEntryForm" class="form-grid">
-              <div class="form-group"><label for="invDate">Invoice Date</label><input type="date" id="invDate" required /></div>
-              <div class="form-group"><label for="invDueDate">Due Date</label><input type="date" id="invDueDate" required /></div>
-              <div class="form-group"><label for="invContact">Reference / Phone (Optional)</label><input type="text" id="invContact" placeholder="e.g. Order Ref / Phone" /></div>
-              <div class="form-group"><label for="invNotes">Notes / Payment Terms</label><input type="text" id="invNotes" value="Payment is due within 7 days. Thank you for your business." /></div>
-
-              <div class="form-group full-width payment-picker-box">
-                <label>Invoice Line Items</label>
-                <div class="payment-item-adder">
-                  <select id="invServiceSelect"><option value="">-- Select an item from Services Rendered --</option></select>
-                  <input type="number" id="invItemQtyInput" min="1" value="1" />
-                  <input type="number" id="invItemUnitPriceInput" min="0" step="0.01" placeholder="Unit price" />
-                  <button type="button" id="addInvoiceItemBtn" class="btn btn-secondary">+ Add Item</button>
-                </div>
-                <div class="table-wrapper" style="margin-top:0.75rem;">
-                  <table>
-                    <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Unit Price</th><th class="num">Line Total</th><th>Action</th></tr></thead>
-                    <tbody id="selectedInvoiceItemsBody"></tbody>
-                  </table>
-                </div>
-                <div class="inv-totals-wrap">
-                  <div class="inv-totals-card">
-                    <div class="inv-total-row"><span>Subtotal:</span><strong id="invoiceDraftSubtotalLabel">₦0.00</strong></div>
-                    <div class="inv-total-row discount"><span>Discount:</span><strong id="invoiceDraftDiscountLabel">₦0.00</strong></div>
-                    <div class="inv-total-divider"></div>
-                    <div class="inv-total-row grand"><span>Grand Total:</span><strong id="invoiceDraftTotalLabel">₦0.00</strong></div>
-                  </div>
-                </div>
-              </div>
-
-              <div class="form-group"><label for="invDiscount">Optional Invoice Discount (₦)</label><input type="number" id="invDiscount" min="0" step="0.01" value="0" /></div>
-              <div class="form-group full-width form-actions">
-                <button type="submit" class="btn btn-primary">Save &amp; Open Commercial Invoice</button>
-                <span id="invoiceToast" class="toast-msg"></span>
-              </div>
-            </form>
+        <div class="card">
+          <h3>Pending Payment Approvals</h3>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>Ref</th>
+                  <th>Staff</th>
+                  <th>Items</th>
+                  <th class="num finance-restricted">Amount</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="approvalsTableBody"></tbody>
+            </table>
           </div>
+        </div>
 
-          <div class="card">
-            <h3>Invoices History</h3>
-            <div class="table-wrapper">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Invoice #</th><th>Date</th><th>Due</th><th>Items</th>
-                    <th class="num">Subtotal</th><th class="num">Discount</th><th class="num">Total</th>
-                    <th>Issued By</th><th>Action</th>
-                  </tr>
-                </thead>
-                <tbody id="invoicesHistoryTableBody"></tbody>
-              </table>
-            </div>
+        <div class="card">
+          <h3>Issued Commercial Invoices</h3>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>Invoice #</th>
+                  <th>Date</th>
+                  <th>Due</th>
+                  <th>Items</th>
+                  <th class="num">Subtotal</th>
+                  <th class="num">Discount</th>
+                  <th class="num">Total</th>
+                  <th>Issued By</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="invoicesHistoryTableBody"></tbody>
+            </table>
           </div>
         </div>
       </section>
 
-      <!-- 5. EXPENSES -->
+      <!-- ================================================================= -->
+      <!-- 5. EXPENSES                                                       -->
+      <!-- ================================================================= -->
       <section id="tab-expenses" class="tab-panel">
-        <header class="page-header">
+        <div class="page-header">
           <div>
-            <h2>Expenses</h2>
-            <p class="subtitle">Immutable audit trail — expenses cannot be edited or deleted after saving.</p>
+            <h2>Expenses (Immutable Audit Log)</h2>
+            <p class="subtitle">Recorded expenses are locked for audit integrity and feed directly into the Annual Ledger.</p>
           </div>
-          <div class="kpi-card finance-restricted"><span class="kpi-label">Total Expenses</span><strong id="expensesTabTotal" class="kpi-value">₦0.00</strong></div>
-        </header>
+        </div>
 
         <div class="card">
           <h3>Record Expense</h3>
           <form id="expenseForm" class="form-grid">
-            <div class="form-group"><label for="expDate">Date</label><input type="date" id="expDate" required /></div>
+            <div class="form-group">
+              <label for="expDate">Date</label>
+              <input type="date" id="expDate" required />
+            </div>
             <div class="form-group">
               <label for="expCategory">Category</label>
               <select id="expCategory">
-                <option value="Utilities & Power">Utilities &amp; Power</option>
-                <option value="Logistics & Delivery">Logistics &amp; Delivery</option>
-                <option value="Salaries & Wages">Salaries &amp; Wages</option>
+                <option value="Utilities">Utilities</option>
+                <option value="Logistics">Logistics</option>
+                <option value="Salaries">Salaries</option>
                 <option value="Maintenance">Maintenance</option>
-                <option value="Marketing">Marketing</option>
+                <option value="Supplies">Supplies</option>
                 <option value="Other">Other</option>
               </select>
             </div>
-            <div class="form-group"><label for="expAmount">Amount (₦)</label><input type="number" id="expAmount" min="0.01" step="0.01" required /></div>
+            <div class="form-group">
+              <label for="expAmount">Amount (₦)</label>
+              <input type="number" id="expAmount" min="0.01" step="0.01" required />
+            </div>
             <div class="form-group">
               <label for="expPaymentMethod">Payment Method</label>
-              <select id="expPaymentMethod"><option value="Bank Transfer">Bank Transfer</option><option value="Cash">Cash</option><option value="POS / Card">POS / Card</option></select>
+              <select id="expPaymentMethod">
+                <option value="Cash">Cash</option>
+                <option value="Transfer">Transfer</option>
+                <option value="POS">POS</option>
+              </select>
             </div>
-            <div class="form-group full-width"><label for="expDescription">Description</label><input type="text" id="expDescription" required placeholder="e.g. Generator diesel" /></div>
-            <div class="form-group"><label for="expReference">Reference (Optional)</label><input type="text" id="expReference" /></div>
+            <div class="form-group">
+              <label for="expDescription">Description</label>
+              <input type="text" id="expDescription" required placeholder="e.g. Fuel for generator" />
+            </div>
+            <div class="form-group">
+              <label for="expReference">Reference #</label>
+              <input type="text" id="expReference" placeholder="Optional voucher/ref" />
+            </div>
             <div class="form-group full-width form-actions">
-              <button type="submit" class="btn btn-primary">Save Expense (Locked)</button>
+              <button type="submit" class="btn btn-primary">Save Locked Expense</button>
               <span id="expenseToast" class="toast-msg"></span>
             </div>
           </form>
@@ -711,149 +904,260 @@
           <h3>Expenses Ledger</h3>
           <div class="table-wrapper">
             <table>
-              <thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Method</th><th>Ref</th><th class="num finance-restricted">Amount</th><th>By</th></tr></thead>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Category</th>
+                  <th>Description</th>
+                  <th>Method</th>
+                  <th>Ref</th>
+                  <th class="num finance-restricted">Amount</th>
+                  <th>Recorded By</th>
+                </tr>
+              </thead>
               <tbody id="expensesTableBody"></tbody>
+              <tfoot>
+                <tr class="summary-row finance-restricted">
+                  <td colspan="5"><strong>Total Expenses</strong></td>
+                  <td id="expensesTabTotal" class="num"><strong>₦0.00</strong></td>
+                  <td></td>
+                </tr>
+              </tfoot>
             </table>
           </div>
         </div>
       </section>
 
-      <!-- 6. CREDIT & PART PAYMENT -->
-      <section id="tab-credit-part-payment" class="tab-panel">
-        <header class="page-header">
+      <!-- ================================================================= -->
+      <!-- 6. CREDIT & PART PAYMENT                                          -->
+      <!-- ================================================================= -->
+      <section id="tab-credits" class="tab-panel">
+        <div class="page-header">
           <div>
-            <h2>Credit &amp; Part Payment</h2>
-            <p class="subtitle">Track credit sales, part payments, and balances due.</p>
+            <h2>Credit &amp; Part Payment Tracking</h2>
+            <p class="subtitle">Track customer balances and settle part payments over time.</p>
           </div>
-          <div class="kpi-row finance-restricted">
-            <div class="kpi-card"><span class="kpi-label">Total Paid</span><strong id="creditTotalPaidKpi" class="kpi-value">₦0.00</strong></div>
-            <div class="kpi-card"><span class="kpi-label">Balance Due</span><strong id="creditTotalBalanceKpi" class="kpi-value">₦0.00</strong></div>
+          <div class="inline-controls">
+            <span class="role-pill finance-restricted">Paid: <strong id="creditTotalPaidKpi">₦0.00</strong></span>
+            <span class="role-pill finance-restricted">Balance: <strong id="creditTotalBalanceKpi">₦0.00</strong></span>
           </div>
-        </header>
+        </div>
 
         <div class="card">
-          <h3>Record Credit / Part Payment</h3>
+          <h3>Add Credit / Part Payment</h3>
           <form id="creditEntryForm" class="form-grid">
-            <div class="form-group"><label for="credDate">Date</label><input type="date" id="credDate" required /></div>
-            <div class="form-group"><label for="credCustomer">Customer / Account Name</label><input type="text" id="credCustomer" required /></div>
-            <div class="form-group"><label for="credChannel">Channel</label><select id="credChannel"><option value="Walk-In">Walk-In</option><option value="WhatsApp">WhatsApp</option><option value="Phone">Phone</option></select></div>
-            <div class="form-group"><label for="credType">Type</label><select id="credType"><option value="Part Payment">Part Payment</option><option value="Credit Sale">Credit Sale</option></select></div>
-            <div class="form-group"><label for="credTotalOrder">Total Order (₦)</label><input type="number" id="credTotalOrder" min="0" step="0.01" required /></div>
-            <div class="form-group"><label for="credAmountPaid">Amount Paid (₦)</label><input type="number" id="credAmountPaid" min="0" step="0.01" required /></div>
-            <div class="form-group full-width"><label for="credNotes">Notes</label><input type="text" id="credNotes" /></div>
-            <div class="form-group full-width form-actions"><button type="submit" class="btn btn-primary">Save Credit Entry</button><span id="creditToast" class="toast-msg"></span></div>
+            <div class="form-group">
+              <label for="credDate">Date</label>
+              <input type="date" id="credDate" required />
+            </div>
+            <div class="form-group">
+              <label for="credCustomer">Customer Name</label>
+              <input type="text" id="credCustomer" required placeholder="Customer or business" />
+            </div>
+            <div class="form-group">
+              <label for="credChannel">Channel</label>
+              <select id="credChannel">
+                <option value="Walk-in">Walk-in</option>
+                <option value="Transfer">Transfer</option>
+                <option value="POS">POS</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="credType">Type</label>
+              <select id="credType">
+                <option value="Part Payment">Part Payment</option>
+                <option value="Credit Sale">Credit Sale</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="credTotalOrder">Total Order (₦)</label>
+              <input type="number" id="credTotalOrder" min="0" step="0.01" required />
+            </div>
+            <div class="form-group">
+              <label for="credAmountPaid">Amount Paid (₦)</label>
+              <input type="number" id="credAmountPaid" min="0" step="0.01" required />
+            </div>
+            <div class="form-group full-width">
+              <label for="credNotes">Notes</label>
+              <input type="text" id="credNotes" placeholder="Expected settlement date or items" />
+            </div>
+            <div class="form-group full-width form-actions">
+              <button type="submit" class="btn btn-primary">Save Credit Record</button>
+              <span id="creditToast" class="toast-msg"></span>
+            </div>
           </form>
         </div>
 
         <div class="card">
-          <h3>Credit Summary</h3>
+          <h3>Credit Balances</h3>
           <div class="table-wrapper">
             <table>
-              <thead><tr><th>Customer</th><th>Type</th><th>Channel</th><th class="num finance-restricted">Total</th><th class="num finance-restricted">Paid</th><th class="num finance-restricted">Balance</th><th>Notes</th><th>Action</th></tr></thead>
+              <thead>
+                <tr>
+                  <th>Customer</th>
+                  <th>Type</th>
+                  <th>Channel</th>
+                  <th class="num finance-restricted">Total Order</th>
+                  <th class="num finance-restricted">Paid</th>
+                  <th class="num finance-restricted">Balance</th>
+                  <th>Notes</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
               <tbody id="creditSummaryTableBody"></tbody>
             </table>
           </div>
         </div>
       </section>
 
-      <!-- 7. TEAM, BRANDING & SERVICES SETTINGS -->
-      <section id="tab-team-settings" class="tab-panel">
-        <header class="page-header">
+      <!-- ================================================================= -->
+      <!-- 7. TEAM, BRANDING & SERVICES SETTINGS                             -->
+      <!-- ================================================================= -->
+      <section id="tab-settings" class="tab-panel">
+        <div class="page-header">
           <div>
-            <h2>Team, Branding &amp; Services Settings</h2>
-            <p class="subtitle">Manage organization logo (auto-adapts theme colors), staff roles, devices, and custom services.</p>
-          </div>
-        </header>
-
-        <div class="two-col-grid">
-          <div class="card">
-            <h3>Organization Profile &amp; Logo</h3>
-            <form id="orgSettingsForm" class="stack-form">
-              <div class="form-group"><label for="orgNameInput">Organization Name</label><input type="text" id="orgNameInput" required /></div>
-              <div class="form-group"><label for="orgEmailInput">Organization Official Email</label><input type="email" id="orgEmailInput" required /></div>
-              <div class="form-group">
-                <label for="orgLogoInput">Upload Custom Logo (auto-adapts app &amp; invoice palette)</label>
-                <input type="file" id="orgLogoInput" accept="image/*" />
-                <div class="logo-preview-container" style="margin-top:0.5rem;">
-                  <img id="settingsLogoPreview" class="settings-logo-img hidden" alt="Logo preview" crossorigin="anonymous" />
-                  <span id="settingsLogoPlaceholder" class="muted">Default Sales View emblem</span>
-                  <button type="button" id="clearCustomLogoBtn" class="btn btn-secondary">Reset Logo</button>
-                </div>
-              </div>
-              <div class="form-actions">
-                <button type="submit" id="saveOrgSettingsBtn" class="btn btn-primary">Save Settings</button>
-                <span id="orgToast" class="toast-msg"></span>
-              </div>
-            </form>
-          </div>
-
-          <div class="card">
-            <h3>Assign Staff &amp; Roles</h3>
-            <form id="teamMemberForm" class="stack-form">
-              <div class="form-group"><label for="memberName">Staff Full Name</label><input type="text" id="memberName" required /></div>
-              <div class="form-group"><label for="memberEmail">Staff Email</label><input type="email" id="memberEmail" required /></div>
-              <div class="form-group">
-                <label>Assigned Roles</label>
-                <div class="checkbox-role-group">
-                  <label class="checkbox-pill"><input type="checkbox" name="memberRoles" value="Super Admin" /> Super Admin</label>
-                  <label class="checkbox-pill"><input type="checkbox" name="memberRoles" value="Accountant" /> Accountant</label>
-                  <label class="checkbox-pill"><input type="checkbox" name="memberRoles" value="Salesman" checked /> Salesman</label>
-                </div>
-              </div>
-              <div class="form-actions"><button type="submit" class="btn btn-primary">Assign Staff</button><span id="teamToast" class="toast-msg"></span></div>
-            </form>
+            <h2>Organization Branding, Team &amp; Services</h2>
+            <p class="subtitle">Upload your logo (auto-extracts theme colors), manage staff roles, and view active devices.</p>
           </div>
         </div>
 
         <div class="card">
-          <h3>Assigned Staff Directory</h3>
-          <div class="table-wrapper">
-            <table><thead><tr><th>Name</th><th>Email</th><th>Roles</th><th>Status</th><th class="super-admin-col">Action</th></tr></thead><tbody id="teamTableBody"></tbody></table>
-          </div>
-        </div>
-
-        <div class="card">
-          <h3>Registered Devices</h3>
-          <div class="table-wrapper">
-            <table><thead><tr><th>Device</th><th>Platform</th><th>Last Seen</th></tr></thead><tbody id="devicesTableBody"></tbody></table>
-          </div>
-        </div>
-
-        <div id="servicesSetupCard" class="card">
-          <h3>Services &amp; Items Rendered (Synced from Purchases + Custom)</h3>
-          <form id="addCustomServiceForm" class="form-grid" style="margin-bottom:1rem;">
-            <div class="form-group"><label for="customServiceName">Custom Service Name</label><input type="text" id="customServiceName" placeholder="e.g. Delivery / Setup" /></div>
-            <div class="form-group"><label for="customServicePrice">Price (₦)</label><input type="number" id="customServicePrice" min="0" step="0.01" /></div>
-            <div class="form-group" style="justify-content:flex-end;"><button type="submit" class="btn btn-secondary">Add Custom Service</button></div>
+          <h3>Organization Branding</h3>
+          <form id="orgSettingsForm" class="form-grid">
+            <div class="form-group">
+              <label for="orgNameInput">Organization Name</label>
+              <input type="text" id="orgNameInput" required />
+            </div>
+            <div class="form-group">
+              <label for="orgEmailInput">Organization Email</label>
+              <input type="email" id="orgEmailInput" required />
+            </div>
+            <div class="form-group">
+              <label for="orgLogoInput">Upload Logo (Auto-Theme)</label>
+              <input type="file" id="orgLogoInput" accept="image/*" />
+            </div>
+            <div class="form-group full-width logo-preview-container">
+              <img id="settingsLogoPreview" class="settings-logo-img hidden" alt="Logo Preview" />
+              <span id="settingsLogoPlaceholder" class="muted">No custom logo uploaded yet.</span>
+              <button type="button" id="clearCustomLogoBtn" class="btn btn-secondary">Reset to Default Logo</button>
+            </div>
+            <div class="form-group full-width form-actions">
+              <button type="submit" class="btn btn-primary">Save Organization Settings</button>
+              <span id="orgToast" class="toast-msg"></span>
+            </div>
           </form>
+        </div>
+
+        <div class="card">
+          <h3>Assign Staff Member &amp; Roles</h3>
+          <form id="teamMemberForm" class="form-grid">
+            <div class="form-group">
+              <label for="memberName">Full Name</label>
+              <input type="text" id="memberName" required placeholder="Staff full name" />
+            </div>
+            <div class="form-group">
+              <label for="memberEmail">Staff Email</label>
+              <input type="email" id="memberEmail" required placeholder="staff@company.com" />
+            </div>
+            <div class="form-group">
+              <label>Roles</label>
+              <div class="checkbox-role-group">
+                <label class="checkbox-pill"><input type="checkbox" name="memberRoles" value="Salesman" checked /> Salesman</label>
+                <label class="checkbox-pill"><input type="checkbox" name="memberRoles" value="Accountant" /> Accountant</label>
+                <label class="checkbox-pill"><input type="checkbox" name="memberRoles" value="Super Admin" /> Super Admin</label>
+              </div>
+            </div>
+            <div class="form-group full-width form-actions">
+              <button type="submit" class="btn btn-primary">Assign Staff</button>
+              <span id="teamToast" class="toast-msg"></span>
+            </div>
+          </form>
+
+          <div class="table-wrapper" style="margin-top: 0.9rem;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Roles</th>
+                  <th>Status</th>
+                  <th class="super-admin-col">Action</th>
+                </tr>
+              </thead>
+              <tbody id="teamTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Custom Services / Catalog</h3>
+          <form id="addCustomServiceForm" class="form-grid">
+            <div class="form-group">
+              <label for="customServiceName">Service / Item Name</label>
+              <input type="text" id="customServiceName" required placeholder="e.g. Delivery Fee" />
+            </div>
+            <div class="form-group">
+              <label for="customServicePrice">Default Price (₦)</label>
+              <input type="number" id="customServicePrice" min="0" step="0.01" required />
+            </div>
+            <div class="form-group form-actions" style="align-items: flex-end;">
+              <button type="submit" class="btn btn-secondary">Add Service</button>
+            </div>
+          </form>
+          <div class="table-wrapper" style="margin-top: 0.9rem;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th class="num">Price</th>
+                  <th>Source</th>
+                </tr>
+              </thead>
+              <tbody id="servicesTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Signed-In Devices</h3>
           <div class="table-wrapper">
-            <table><thead><tr><th>Service / Item</th><th class="num">Price</th><th>Source</th></tr></thead><tbody id="servicesTableBody"></tbody></table>
+            <table>
+              <thead>
+                <tr>
+                  <th>Device</th>
+                  <th>Platform</th>
+                  <th>Last Seen</th>
+                </tr>
+              </thead>
+              <tbody id="devicesTableBody"></tbody>
+            </table>
           </div>
         </div>
       </section>
     </main>
   </div>
 
-  <!-- Payment Confirmation Modal -->
+  <!-- ===================================================================== -->
+  <!-- MODALS                                                                -->
+  <!-- ===================================================================== -->
   <div id="paymentConfirmModal" class="modal-backdrop hidden no-print">
     <div class="modal-card">
       <h3>Confirm Payment</h3>
       <div id="paymentConfirmSummaryBox" class="confirm-summary-box"></div>
-      <div class="form-actions" style="margin-top:1rem;">
-        <button type="button" id="confirmProcessPaymentBtn" class="btn btn-primary">Confirm &amp; Save</button>
+      <div class="form-actions" style="margin-top: 1rem;">
+        <button type="button" id="confirmProcessPaymentBtn" class="btn btn-primary">Confirm &amp; Print Receipt</button>
         <button type="button" id="cancelPaymentConfirmBtn" class="btn btn-secondary">Cancel</button>
       </div>
     </div>
   </div>
 
-  <!-- Receipt Print Modal -->
   <div id="receiptPrintModal" class="receipt-modal-backdrop hidden">
     <div class="receipt-modal-toolbar no-print">
       <div class="inline-controls">
-        <label for="receiptPaperFormatSelect">Receipt Format:</label>
-        <select id="receiptPaperFormatSelect" class="period-select">
-          <option value="thermal">Thermal 80mm</option>
-          <option value="a4">A4 Portrait</option>
+        <label for="receiptPaperFormatSelect" class="inline-label">Paper Format</label>
+        <select id="receiptPaperFormatSelect">
+          <option value="thermal">Thermal (80mm)</option>
+          <option value="a4">A4 Sheet</option>
         </select>
       </div>
       <div class="inline-controls">
@@ -864,19 +1168,17 @@
     <div id="receiptSheetContainer"></div>
   </div>
 
-  <!-- Commercial Invoice Print Modal -->
   <div id="invoicePrintModal" class="receipt-modal-backdrop hidden">
     <div class="receipt-modal-toolbar no-print">
       <strong>Commercial Invoice Preview</strong>
       <div class="inline-controls">
-        <button type="button" id="printInvoiceNowBtn" class="btn btn-primary">Print / Save PDF</button>
+        <button type="button" id="printInvoiceNowBtn" class="btn btn-primary">Print Invoice</button>
         <button type="button" id="closeInvoiceModalBtn" class="btn btn-secondary">Close</button>
       </div>
     </div>
     <div id="invoiceSheetContainer" class="invoice-a4-sheet"></div>
   </div>
 
-  <!-- Report PDF Modal -->
   <div id="reportPrintModal" class="receipt-modal-backdrop hidden">
     <div class="receipt-modal-toolbar no-print">
       <strong id="reportPrintTitleLabel">Report Preview</strong>
