@@ -392,7 +392,7 @@
         <header class="page-header">
           <div>
             <h2>Daily Sales Sheet</h2>
-            <p class="subtitle">Each day starts fresh at 0. Auto-calculates selected month sales.</p>
+            <p class="subtitle">Each day starts fresh at 0. Populated from Add Purchases Log (locked against manual edits).</p>
           </div>
           <div class="inline-controls">
             <label for="salesDateInput" class="inline-label">Sales Date:</label>
@@ -408,9 +408,46 @@
           <div class="kpi-card finance-restricted"><span class="kpi-label">Month Sales (<span id="selectedMonthLabel"></span>)</span><strong id="monthlySalesTotal" class="kpi-value">₦0.00</strong></div>
         </div>
 
+        <!-- NEW: Add Purchases Log / Customer Sales Preview Builder -->
         <div class="card">
           <div class="card-header-flex">
-            <h3>Sales Sheet for <span id="salesDateDisplay"></span></h3>
+            <div>
+              <h3>Add Purchases Log (Customer Sales Preview)</h3>
+              <p class="subtitle">Search an item from Purchase Records, set quantity, drop into preview, then add to Daily Sales.</p>
+            </div>
+            <button type="button" id="addPreviewToDailySalesBtn" class="btn btn-primary">Add to Daily Sales</button>
+          </div>
+
+          <div class="payment-item-adder" style="margin-top:0.75rem;">
+            <input type="search" id="salesBuilderSearchInput" list="salesPurchaseItemsList" placeholder="Search item from purchase records..." />
+            <datalist id="salesPurchaseItemsList"></datalist>
+            <input type="number" id="salesBuilderQtyInput" min="1" value="1" placeholder="Qty" />
+            <input type="number" id="salesBuilderDiscountInput" min="0" step="0.01" value="0" placeholder="Optional discount (₦)" />
+            <button type="button" id="addSalesPreviewItemBtn" class="btn btn-secondary">+ Add to Preview</button>
+          </div>
+
+          <div class="table-wrapper" style="margin-top:0.85rem;">
+            <table>
+              <thead>
+                <tr>
+                  <th>S/N</th>
+                  <th>Item to be Purchased</th>
+                  <th class="num">Quantity</th>
+                  <th class="num">Unit Price (Selling Price)</th>
+                  <th class="num">Total Quantity</th>
+                  <th class="num">Discount (Optional)</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="salesPreviewTableBody"></tbody>
+            </table>
+          </div>
+          <p id="salesPreviewToast" class="toast-msg" style="margin-top:0.65rem;"></p>
+        </div>
+
+        <div class="card">
+          <div class="card-header-flex">
+            <h3>Sales Sheet for <span id="salesDateDisplay"></span> <span class="role-pill">Locked (Auto-Filled)</span></h3>
             <div class="inline-controls">
               <button type="button" id="downloadSalesExcelBtn" class="btn btn-secondary">Download Excel</button>
               <button type="button" id="downloadSalesPdfBtn" class="btn btn-primary">Download PDF</button>
